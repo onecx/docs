@@ -113,7 +113,7 @@ Solution
 
 ### [](#missing-menu-in-browser)Missing Menu in Browser
 
-The problem occurs sometimes after succesful starting the services
+The problem occurs sometimes after successful starting the services
 
 ![missing menu on start](_images/issues/missing-menu-on-start.png) 
 
@@ -126,7 +126,7 @@ Solution
 
 ### [](#bad-gateway-in-browser)Bad gateway in Browser
 
-The problem occurs sometimes after succesful starting the services
+The problem occurs sometimes after successful starting the services
 
 ![bad gateway on mfe start](_images/issues/bad-gateway-on-mfe-start.png) 
 

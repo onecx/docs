@@ -22,6 +22,21 @@ Figure 1\. List of integrated Microfrontends
 
 Figure 2\. Empty List - No Integrated Microfrontends
 
+Known Microfrontends
+
+Due to simplify the integration process, the script provides predefined ports of the OneCX Core microfrontends. This allows you to integrate these microfrontends without manually specifying the port each time.  
+The name of the microfrontend corresponds to the **app-name** used in the integration command. The used term is simplified for convenience.
+
+Command to list known Microfrontends:
+
+```bash
+./toggle-mfes.sh  -p
+```
+
+![script toggle mfes.sh products](../_images/scripts/script_toggle-mfes.sh_products.png) 
+
+Figure 3\. List all known Microfrontends and the predefined ports
+
 ## [](#precondition)Precondition
 
 Before a microfrontend can be successfully integrated into OneCX, it must be started. It is recommended to start the microfrontend in the following way. In the following examples, **6021** is used as the port where the microfrontend is running locally. Adjust the port as needed.
@@ -44,14 +59,15 @@ npm run start -- --port=6021 --host 0.0.0.0 --disableHostCheck --publicHost=http
 ## [](#available-options)Available Options
 
 The script accepts multiple options to customize its behavior; one of each is required.  
-**All options may only be used separately!**
+**All options may only be used separately, except -n, which may be combined with -a!**
 
 The options are:
 
 \-a <app-name>\[:<app-port>\[:<app-path>\]\]
 
 Integrate one or more local microfrontends (app-name). In addition to the microfrontend name, you can optionally specify a port (app-port) and path (app-path). The default port is **4200**. See example section below.  
-If the microfrontend is one of OneCX Core products and no port is specified then predefined ports are used.
+If the microfrontend is one of OneCX Core products and no port is specified then predefined ports are used (see option -p).  
+The same port or the same name cannot be integrated twice. Deintegrate the existing one first.
 
 \-c
 
@@ -72,6 +88,14 @@ Display this help and exit
 
 List of currently integrated local microfrontends
 
+\-n
+
+Prevent the path stripping in Traefik, e.g. for React apps. Only usable together with -a.
+
+\-p
+
+Display the known products and their predefined ports.
+
 ## [](#examples)Examples
 
 ### [](#integrate-my-app-with-specific-path)Integrate my App with specific path
@@ -87,7 +111,7 @@ Integrate **my-app** on standard port **4200** (not extra specified) with specif
 
 ![script toggle mfes.sh activate my app](../_images/scripts/script_toggle-mfes.sh_activate-my-app.png) 
 
-Figure 3\. Successful integrated "my-app"
+Figure 4\. Successful integrated "my-app"
 
 ### [](#integrate-several-apps)Integrate several Apps
 
@@ -102,7 +126,7 @@ Integrate **workspace** and **user-profile** with specific ports
 
 ![script toggle mfes.sh activate](../_images/scripts/script_toggle-mfes.sh_activate.png) 
 
-Figure 4\. Successful integrated Microfrontends
+Figure 5\. Successful integrated Microfrontends
 
 ### [](#integrate-onecx-shell)Integrate OneCX Shell
 
@@ -116,7 +140,7 @@ Integrate OneCX Shell with specific path mapping
 
 ![script toggle mfes.sh activate shell](../_images/scripts/script_toggle-mfes.sh_activate-shell.png) 
 
-Figure 5\. Successful integrated OneCX Shell
+Figure 6\. Successful integrated OneCX Shell
 
 | |  Because OneCX Shell is a microfrontend with a special role in OneCX it have to be started with a specific command as well. |
 | ----------------------------------------------------------------------------------------------------------------------------- |
@@ -145,7 +169,7 @@ Deintegrate **my-app** running on port **12345**
 
 ![script toggle mfes.sh deactivate](../_images/scripts/script_toggle-mfes.sh_deactivate.png) 
 
-Figure 6\. Successful deintegration
+Figure 7\. Successful deintegration
 
 ### [](#deintegrate-all-apps)Deintegrate ALL Apps
 
@@ -157,10 +181,20 @@ The Traefik configurations are being cleaned up: All specific configuration file
 
 ![script toggle mfes.sh cleanup](../_images/scripts/script_toggle-mfes.sh_cleanup.png) 
 
-Figure 7\. Reset all Microfrontend configurations in Traefik
+Figure 8\. Reset all Microfrontend configurations in Traefik
 
 | |  **Microfrontends integrated** using the methods described above **take priority** over those run via Docker Compose. If the microfrontends started with Docker Compose are needed again, the locally integrated microfrontends must first be deintegrated using the **\-d** option. A failover mechanism is not implemented due to differing path reductions. |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+
+### [](#list-all-known-microfrontends)List all known Microfrontends
+
+```bash
+./toggle-mfes.sh  -p
+```
+
+![script toggle mfes.sh products](../_images/scripts/script_toggle-mfes.sh_products.png) 
+
+Figure 9\. List all known Microfrontends
 
 ## [](#routing-and-prioritize)Routing & Priorities
 
@@ -176,4 +210,4 @@ In this example, the OneCX Workspace microfrontend is running both in Docker Com
 
 ![script toggle mfes.sh priotize routes](../_images/scripts/script_toggle-mfes.sh_priotize-routes.png) 
 
-Figure 8\. Example routing for OneCX Workspace microservices
+Figure 10\. Example routing for OneCX Workspace microservices

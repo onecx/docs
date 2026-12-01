@@ -1,6 +1,6 @@
 # Integrate Docker Images
 
-If you need to extend this environment with your own containers or import additional data, please taken the following guidelines into account.
+If you need to extend this environment with your own containers or import additional data, please take the following guidelines into account.
 
 The following sections describe the necessary steps to integrate your own Docker images into the OneCX Local Environment. We will use a simple **Hello World** application as an example, consisting of a backend service, a backend-for-frontend (BFF) and a UI component.
 
@@ -54,6 +54,10 @@ Figure 2\. User/Role Verification
 * Push your images to your Docker registry if necessary.
 
 ## [](#prepare-docker-compose-file)Prepare Docker Compose File
+
+### [](#using-a-custom-docker-compose-file)Using a Custom Docker Compose File
+
+This is the recommended approach for using a custom Docker Compose file alongside the OneCX Local Environment.
 
 * Create the file (e.g. `hello-world.compose.yaml`), define your services with image references and tags, environment variables and health checks.
 * Ensure that your file uses the same Compose project name as defined in the OneCX environment file to maintain network and volume consistency.  
@@ -179,6 +183,21 @@ services:
       - all
 ```
 
+### [](#use-the-docker-override-file)Use the Docker override file
+
+This is the recommended approach for customizing the existing OneCX services.
+
+When using a Docker override file, you can define additional services or override existing service definitions from the base Compose file. This allows you to customize the environment without modifying the original Compose file.
+
+Steps:
+
+1. Copy `compose.override.ex.yaml` to `compose.override.yaml`.  
+Executed in root directory of the OneCX Local Environment.
+2. Set the `image` of the required services in `compose.override.yaml`.  
+Add more customization as needed for the services you want to override.
+
+`compose.override.yaml` is ignored by git, so the local settings are never committed.`start-onecx.sh` and `stop-onecx.sh` apply it automatically if the file exists.
+
 ## [](#prepare-environment-settings)Prepare Environment Settings
 
 To keep the example simple, all necessary environment variables are either taken from the base Compose project (OneCX Local Environment) or defined directly in the Compose file (e.g. database username/password for backend services).
@@ -188,7 +207,7 @@ If so then this file must be specified when starting the OneCX Local Environment
 
 ## [](#start-services)Start Services
 
-The relationship of the **Hello World** services to each other is defined wih the "depends on" settings in the Docker Compose file. Therefore, it is sufficient to start only the UI service, which will automatically start the backend services as well.
+The relationship of the **Hello World** services to each other is defined with the "depends on" settings in the Docker Compose file. Therefore, it is sufficient to start only the UI service, which will automatically start the backend services as well.
 
 Start **Hello World** Services
 
