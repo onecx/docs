@@ -2282,6 +2282,130 @@ The major React version in the application determines which OneCX library versio
 </div>
 </div>
 </div>
+<div class="sect2">
+<h3 id="module-federation-runtime-plugin"><a class="anchor" href="#module-federation-runtime-plugin"></a>Module Federation Runtime Plugin</h3>
+<div class="paragraph">
+<p>The Shell UI registers a Module Federation runtime plugin from <code>src/main.ts</code>. It aligns shared package versions between applications for configured package groups.</p>
+</div>
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+<div class="paragraph">
+<p>Only apps whose Module Federation runtime is built on <code>@module-federation/enhanced</code> invoke these hooks.</p>
+</div>
+</td>
+</tr>
+</table>
+</div>
+<div class="sect3">
+<h4 id="runtime-configuration"><a class="anchor" href="#runtime-configuration"></a>Runtime Configuration</h4>
+<div class="paragraph">
+<p>The Docker image exposes <code>MF_PLUGIN_ALLOWED_PACKAGE_GROUPS</code> through <code>CONFIG_ENV_LIST</code>. The image injects its value into <code>assets/env.json</code>. At startup, before registering the plugin or loading preloaders, the Shell reads this file once and stores the parsed package groups in <code>window.<em>mfShareResolution</em>.allowedPackageGroups</code>.</p>
+</div>
+<div class="paragraph">
+<p>Set the variable to a comma- or whitespace-separated list of package names or groups. For example:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-yaml hljs" data-lang="yaml">env:
+  - name: MF_PLUGIN_ALLOWED_PACKAGE_GROUPS
+    value: "@onecx, primeng"</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The generated runtime configuration contains the value as a string:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-json hljs" data-lang="json">{
+  "MF_PLUGIN_ALLOWED_PACKAGE_GROUPS": "@onecx, primeng"
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The loader splits this value into <code>@onecx</code> and <code>primeng</code>. A package matches when its full name or its first path segment matches a configured entry. For example, <code>@onecx</code> matches <code>@onecx/angular-utils</code>, and <code>primeng</code> matches <code>primeng/button</code>.</p>
+</div>
+<div class="paragraph">
+<p>Only packages that match a configured entry are processed by the plugin. Packages that do not match are left to normal Module Federation behavior. If loading <code>assets/env.json</code> fails, the loader logs a warning and uses an empty list, so no packages are selected for plugin processing.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="version-alignment-behavior"><a class="anchor" href="#version-alignment-behavior"></a>Version Alignment Behavior</h4>
+<div class="paragraph">
+<p>The plugin groups shared packages by their first path segment: <code>@onecx/angular-utils</code> belongs to <code>@onecx</code>, and <code>primeng/button</code> belongs to <code>primeng</code>. Only configured packages with a string <code>requiredVersion</code> starting with <code>^</code> are tracked for alignment; packages with exact versions or other range syntax are left to Module Federation.</p>
+</div>
+<div class="paragraph">
+<p>During <code>beforeInit</code>, it records packages from the app whose <code>requiredVersion</code> starts with <code>^</code>. Packages with exact versions or other range syntax are not included in alignment. During <code>beforeLoadShare</code>, the plugin:</p>
+</div>
+<div class="olist arabic">
+<ol class="arabic">
+<li>
+<p>Looks at loading or loaded versions (including packages that already have a resolved module) of the requested package in the current share scope.</p>
+</li>
+<li>
+<p>Keeps candidates whose major version matches the app&#8217;s section requirement, then checks them from highest to lowest.</p>
+</li>
+<li>
+<p>Accepts the first candidate version registered for every tracked package required by the requesting app in that section.</p>
+</li>
+<li>
+<p>Sets the requested package&#8217;s <code>requiredVersion</code> to that exact version. The result is cached by app and section and reused for later package loads.</p>
+</li>
+</ol>
+</div>
+<div class="paragraph">
+<p>If no complete candidate is currently loading or loaded, the plugin does not cache a result; a later <code>beforeLoadShare</code> call may retry. If the requesting app&#8217;s own version is higher than the selected candidate, the plugin logs a warning, caches a skip for that app and section, and leaves resolution to Module Federation. A successfully selected candidate is cached for the app and section, so subsequent package loads reuse that choice.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="singleton-packages"><a class="anchor" href="#singleton-packages"></a>Singleton Packages</h4>
+<div class="paragraph">
+<p>The plugin changes <code>shareInfo.shareConfig.requiredVersion</code> in <code>beforeLoadShare</code>. This requirement influences normal non-singleton version selection. Module Federation can select a singleton according to its singleton strategy regardless of this requirement; the current plugin does not implement a <code>resolveShare</code> override to force singleton selection.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="runtime-hooks"><a class="anchor" href="#runtime-hooks"></a>Runtime Hooks</h4>
+<div class="paragraph">
+<p>The plugin implements three hooks:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><code>beforeInit</code> - records, per app, which shared packages belong to an allowed group and declare a caret (<code>^</code>) <code>requiredVersion</code>, grouped by section. This is bookkeeping only; no version is picked here.</p>
+</li>
+<li>
+<p><code>beforeLoadShare</code> - for each package about to load, finds (or reuses a cached) best candidate version for its section and overrides this app&#8217;s <code>requiredVersion</code> for that package to the exact candidate version.</p>
+</li>
+<li>
+<p><code>errorLoadShare</code> - logs every shared package load failure, regardless of the allowlist, so failures are never silent.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>These are the only hooks currently implemented by the plugin.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="troubleshooting"><a class="anchor" href="#troubleshooting"></a>Troubleshooting</h4>
+<div class="ulist">
+<ul>
+<li>
+<p><strong>A package is not aligned:</strong> confirm its package name or group is listed in <code>MF_PLUGIN_ALLOWED_PACKAGE_GROUPS</code>, its <code>requiredVersion</code> starts with <code>^</code>, and a complete candidate version is loading or loaded.</p>
+</li>
+<li>
+<p><strong>No packages are processed:</strong> check the value injected into <code>assets/env.json</code> and confirm the package/group matching the shared package name.</p>
+</li>
+<li>
+<p><strong>A package uses a version different from the alignment choice:</strong> check whether it is configured as a singleton; the plugin does not override singleton selection with <code>resolveShare</code>.</p>
+</li>
+</ul>
+</div>
+</div>
+</div>
 </div>
 </div>
   </article>  </div>
