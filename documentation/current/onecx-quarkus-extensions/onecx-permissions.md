@@ -30,6 +30,37 @@ For instance, with Maven, add the following dependency to your POM file:
     }
 ```
 
+### [](#%5Ftroubleshooting%5F403)Troubleshooting 403
+
+When a request is rejected because the user is missing a permission, the extension logs a warning with the missing permissions:
+
+```text
+WARN [org.tkit.onecx.quarkus.permission.PermissionDeniedLogger] Permission denied, missing [onecx:resource1#admin-write]
+```
+
+If the permissions could not be loaded from the permission service, the error is logged and every permission check is denied:
+
+```text
+WARN [org.tkit.onecx.quarkus.permission.service.PermissionClientService] Failed to load permissions from permission service, status 500, url http://onecx-permission-svc:8080/v1/permissions/user/test1/app-id, error jakarta.ws.rs.WebApplicationException: HTTP 500 Internal Server Error
+```
+
+The `status` is `null` when no HTTP response was received, for example when the connection was refused.
+
+To see the permissions granted to the user, enable `DEBUG` level for the permission logger:
+
+```properties
+quarkus.log.category."org.tkit.onecx.quarkus.permission".level=DEBUG
+```
+
+```text
+DEBUG [org.tkit.onecx.quarkus.permission.PermissionDeniedLogger] Granted permissions [resource2#admin-write, resource2#admin-read]
+```
+
+The access token is never logged.
+
+| |  @PermissionsAllowed values must use the onecx:resource#action format; the prefix is configured by onecx.permissions.name. |
+| ---------------------------------------------------------------------------------------------------------------------------- |
+
 ### [](#%5Fconfiguration)Configuration
 
  Configuration property fixed at build time - All other configuration properties are overridable at runtime
