@@ -14,6 +14,9 @@ The Angular generator supports three flavors: **angular**, **ngrx** and **standa
 It is **recommended to use the NgRx** flavor, because it leads to better structured projects and the state management is already in place.  
 The creation of a new workspace takes a while, as the generator sets up a complete Angular application with all necessary dependencies and configurations.
 
+| |  Generated UI Apps build and serve with Rspack (@nx/rspack) instead of Webpack, configured through the generated rspack.config.js. This describes the current generator implementation; previously published versions can still scaffold Webpack. For local branch validation, publish the matching launcher, generator and utility packages to a local registry as described in the repository README, then use the same version and registry when creating the app. An unversioned npx command selects the public latest tag, not your local checkout. |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+
 Generate the UI App with following commands
 
 ```bash
@@ -31,6 +34,7 @@ with:
 | _\--appPrefix_ | Optional application prefix, default empty. Use \--appPrefix=onecx for legacy application naming, \--appPrefix=acme for a custom prefix, or\--appPrefix="" for explicitly empty. Do not include a trailing separator. |
 
 The generator creates a new directory with the specified product name and sets up the OneCX UI App according to the chosen flavor.  
+Use a new directory to validate scaffolding. Installing or copying an updated generator does not migrate an existing application’s build configuration.  
 Please note that the product name from your command is used as base of some essential application parts as following:
 
 ### [](#key-naming-conventions)Key Naming Conventions

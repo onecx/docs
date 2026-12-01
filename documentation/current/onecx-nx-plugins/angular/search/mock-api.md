@@ -157,7 +157,7 @@ Figure 1\. Example output when the server is running and a request is made to th
 
 ## [](#using-the-mock-api)Using the Mock API
 
-To use the Mock API for your generated UI app, you need to configure your app to point to the mock server’s URL (e.g. http://localhost:3000) instead of a real backend URL. Due to the generated UI app is a Webpack application, the generator has also created a `proxy.conf.js` file that configures the mapping of API paths to backend URLs. This file is located in the root directory of your Angular project.
+To use the Mock API for your generated UI app, you need to configure your app to point to the mock server’s URL (e.g. http://localhost:3000) instead of a real backend URL. Due to the generated UI app is a Rspack application, the generator has also created a `proxy.conf.js` file that configures the mapping of API paths to backend URLs. This file is located in the root directory of your Angular project.
 
 | Directory | <root-of-ui-app> |
 | --------- | ---------------- |
@@ -167,8 +167,9 @@ Excerpt of the generated `proxy.conf` with the BFF URL
 
 ```javascript
 ...
-const PROXY_CONFIG = {
-  '/bff': {
+const PROXY_CONFIG = [
+  {
+    context: ['/bff'],
     target: 'http://bookstore-bff',
     secure: false,
     pathRewrite: { '^.*/bff': '' },
@@ -176,7 +177,7 @@ const PROXY_CONFIG = {
     logLevel: 'debug',
     onProxyRes: onProxyRes
   }
-}
+]
 ```
 
 Replace the real BFF URL `http://bookstore-bff` with the Mock server URL `http://localhost:3000`.
@@ -185,8 +186,9 @@ Use the mock server URL as target URL of the BFF
 
 ```javascript
 ...
-const PROXY_CONFIG = {
-  '/bff': {
+const PROXY_CONFIG = [
+  {
+    context: ['/bff'],
     target: 'http://localhost:3000',
     secure: false,
     pathRewrite: { '^.*/bff': '' },
@@ -194,5 +196,5 @@ const PROXY_CONFIG = {
     logLevel: 'debug',
     onProxyRes: onProxyRes
   }
-}
+]
 ```
