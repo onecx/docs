@@ -53,7 +53,7 @@ The following table outlines the compatibility between OneCX library versions an
 For further details on version compatibility, refer to the following resources:
 
 * [OneCX Compatibility Documentation](../onecx-portal-ui-libs/onecx-compatibility.html)
-* [Troubleshooting for Shell Issues](#onecx-docs-dev:guides/troubleshooting.adoc#shell-related)
+* [Troubleshooting for Shell Issues](../docs-guides-ui/troubleshooting/shell-compatibility.html)
 
 #### [](#%5Freact%5Flibs%5Fversion%5Fcompatibility)React - Libs Version Compatibility
 
@@ -69,7 +69,7 @@ The following table outlines the compatibility between OneCX library versions an
 For further details on version compatibility, refer to the following resources:
 
 * [OneCX Compatibility Documentation](../onecx-portal-ui-libs/onecx-compatibility.html)
-* [Troubleshooting for Shell Issues](#onecx-docs-dev:guides/troubleshooting.adoc#shell-related)
+* [Troubleshooting for Shell Issues](../docs-guides-ui/troubleshooting/shell-compatibility.html)
 
 ### [](#%5Fupgrading%5Fthe%5Fshell)Upgrading the Shell
 
