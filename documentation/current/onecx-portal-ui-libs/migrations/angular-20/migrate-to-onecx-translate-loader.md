@@ -72,6 +72,76 @@ Now you must use `provideTranslateService()` and configure `OnecxTranslateLoader
 })
 ```
 
+## [](#%5Fprovide%5Ftranslation%5Fusing%5Fprovidetranslatetestingservice%5Fin%5Ftest%5Ffiles)Provide translation using `provideTranslateTestingService()` in test files
+
+Test files must no longer provide translations using `createTranslateLoader` and `TranslateLoader`. Use `provideTranslateTestingService()` from `@onecx/angular-testing` instead.
+
+### [](#%5Fbefore%5F2)Before
+
+Previously, translation was provided using `createTranslateLoader` and `TranslateLoader`:
+
+```ts
+beforeEach(waitForAsync(() => {
+  TestBed.configureTestingModule({
+    imports: [
+      ...
+      TranslateModule.forRoot({
+        loader: { provide: TranslateLoader, useFactory: createTranslateLoader, deps: [HttpClient] }
+      })
+      ...
+    ],
+    providers: [
+      ...
+    ]
+  })
+}))
+```
+
+or `TranslateTestingModule.withTranslations()`:
+
+```ts
+beforeEach(waitForAsync(() => {
+  TestBed.configureTestingModule({
+    imports: [
+      ...
+      TranslateTestingModule.withTranslations({
+          de: require('src/assets/i18n/de.json'),
+          en: require('src/assets/i18n/en.json')
+        }).withDefaultLanguage('en')
+      ...
+    ],
+    providers: [
+      ...
+    ]
+  })
+}))
+```
+
+### [](#%5Fafter%5F2)After
+
+Right now we want to have one version using `provideTranslateTestingService()`:
+
+```ts
+beforeEach(waitForAsync(() => {
+  TestBed.configureTestingModule({
+    imports: [
+      ...
+    ],
+    providers: [
+      ...
+      provideTranslateTestingService({
+        de: require('src/assets/i18n/de.json'),
+        en: require('src/assets/i18n/en.json')
+      })
+      ...
+    ]
+  })
+
+  const translate = TestBed.inject(TranslateService)
+  translate.setFallbackLang('en')
+}))
+```
+
 ## [](#%5Fupdate%5Fapp%5Fcomponent%5Fts%5Finjection%5Fto%5Fdi%5Fpattern%5Frecommended)Update `app.component.ts` injection to DI pattern (Recommended)
 
 `TranslateService` should no longer be injected via constructor. The recommended way is using Angular’s `inject()` function.
