@@ -106,8 +106,8 @@ __Table 1\. Input Properties__
 | criteriaTemplate        | \-                    | Removed criteriaTemplate and create and pass search template inside <ocx-search-header> tag               |
 
 __Table 2\. Output Events__
-| SearchCriteriaComponent | SearchHeaderComponent | Notes                                                                         |
-| ----------------------- | --------------------- | ----------------------------------------------------------------------------- |
-| search                  | searched              | Emits on search action. Provides nothing                                      |
-| reset                   | resetted              | Emits on reset action. Provides nothing                                       |
-| advancedViewToggle      | viewModeChanged       | Emits on view mode change action. Provides the new view mode Example: 'basic' |
+| SearchCriteriaComponent | SearchHeaderComponent | Notes                                                                                       |
+| ----------------------- | --------------------- | ------------------------------------------------------------------------------------------- |
+| search                  | searched              | Emits on search action. Provides nothing                                                    |
+| reset                   | resetted              | Emits on reset action. Provides nothing                                                     |
+| advancedViewToggle      | viewModeChanged       | Emits on view mode change action. Provides the new view mode Example: 'basic' \| 'advanced' |

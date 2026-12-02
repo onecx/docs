@@ -284,9 +284,9 @@ __Table 13\. User Service properties__
 **User Service** methods:
 
 __Table 14\. User Service methods__
-| Method signature                      | Return type   | Description |
-| ------------------------------------- | ------------- | ----------- |
-| \`hasPermission(permissionKey: string | string\[\])\` | boolean     |
+| Method signature                                   | Return type | Description                                                                               |
+| -------------------------------------------------- | ----------- | ----------------------------------------------------------------------------------------- |
+| hasPermission(permissionKey: string \| string\[\]) | boolean     | Checks if user has specified permission/permissions using PermissionTopic’s latest value. |
 
 ### [](#workspace-service)Workspace Service
 

@@ -1400,6 +1400,290 @@ We recommend exploring the following resources to deepen your understanding of O
 * The [OneCX Local Environment](../onecx-local-env/index.html) provides comprehensive instructions on setting up and using the local development environment, including how to run, debug, and test OneCX applications and services.
 * The [OneCX App Generator](../onecx-nx-plugins/index.html) is a powerful tool to scaffold new OneCX applications and services quickly. It helps you to create the necessary project structure, configuration files, and boilerplate code for your microfrontends and microservices, following OneCX best practices.
 
+OneCX API Guidelines
+====================
+## [](#introduction)Introduction
+
+This document defines the standards and best practices for designing REST APIs using OpenAPI specifications. It ensures consistency, maintainability, and clarity across all OneCX applications. However, they may not cover every possible use case or technical scenario.
+
+## [](#general-principles)General Principles
+
+* Follow an API-first approach: design OpenAPI spec before implementation.
+* Use consistent naming and DTO patterns.
+* Prefer plural nouns for resource names.
+* Use standard HTTP methods: GET, POST, PUT, PATCH, DELETE.
+* Define your objects in the schemas tab and use references to them in your endpoint definitions.
+* Avoid code duplication, if possible reuse objects.
+* Avoid the use of quotation marks for tags, descriptions etc. if not really needed.
+
+## [](#api-versioning)API Versioning
+
+* Use versioning in the URL path: `/v1`, `/v2`, etc.
+* For internal APIs use `/internal/`.
+* Make sure to include the version into the name of your OpenAPI file e.g. `hello-world-v1.yaml`.
+* Use the `version` tag at the top of your OpenAPI file to set the version.
+
+## [](#resource-naming)Resource Naming
+
+* Use **plural** form of entity names: `/themes`, `/users`.
+* Use up to 2 path parameters. If more are needed, use the request body.
+
+## [](#mandatory-schema-fields)Mandatory Schema Fields
+
+### [](#general)General
+
+| title       | {applicationName} {external \| internal} service {version}Example: onecx-help external service V1 |
+| ----------- | ------------------------------------------------------------------------------------------------- |
+| description | Short description of the purpose of this API and which entities are targeted.                     |
+| version     | Version of the OpenAPI fileExample: 1.0.0                                                         |
+| servers     | {url}:{port} of the application                                                                   |
+| tags        | List all used tags like this \- name: {tagName}   description: short description of the purpose   |
+| paths       | Endpoint definitions                                                                              |
+| schemas     | Object definitions                                                                                |
+
+Example using mandatory schema fields 
+
+```yml
+openapi: 3.0.3
+info:
+  title: onecx-hello-world external service V1
+  description: This API provides endpoints for managing Hello World.
+  version: 1.0.0
+servers:
+  - url: "http://onecx-hello-world:8080"
+tags:
+  - name: helloV1
+    description: Managing Hello
+  - name: worldV1
+    description: Managing World
+```
+
+### [](#endpoints)Endpoints
+
+| tags        | Use camel case for all tags like {tagName}                             |
+| ----------- | ---------------------------------------------------------------------- |
+| description | Description of the purpose of this endpoint.                           |
+| operationId | Name of the generated Java method.                                     |
+| requestBody | Definition of the required object and content-type. Not needed for GET |
+| responses   | Possible response-codes including description and object definitions.  |
+
+For response description please use the following pattern: `{Resource} {operation} {status}`
+
+Examples
+
+Theme created successfully.  
+Theme not found.
+
+## [](#dto-naming-convention)DTO Naming Convention
+
+| |  Use the following conventions for the naming of responses and request bodies for **all** HTTP Methods. |
+| --------------------------------------------------------------------------------------------------------- |
+
+```yml
+<Get|Create|Update|Patch|Search><ResourceName><Request|Response>
+```
+
+Examples
+
+CreateThemeRequest  
+GetUserResponse
+
+| |  Do not include the suffix DTO in your object names. This should and will be added by the generator. If you plan to just return a sub-set of a resource, e.g. as result of an /search endpoint, name your object with the suffix Abstract. Like this for example: ThemeAbstract. |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+
+## [](#http-methods)HTTP Methods
+
+### [](#get)GET
+
+```yml
+GET /{apiVersion}/{resources}/{id}
+```
+
+* No request body.
+* Returns `200 OK` with list or single resource.
+* Returns `404 NOT FOUND` if entity does not exist.
+* Include the actual response resource inside the `resource` field.
+
+Example
+
+```yml
+  GetThemeResponse:
+   required:
+    - resource
+   type: object
+   properties:
+    resource:
+     $ref: '#/components/schemas/Theme'
+```
+
+| |  Return a full set of business and technical related fields. Make sure to include the modificationCount field to make updates possible. |
+| ----------------------------------------------------------------------------------------------------------------------------------------- |
+
+### [](#post)POST
+
+```yml
+POST /{apiVersion}/{resources}
+POST /{apiVersion}/{resources}/search
+```
+
+* Used for creation, search, or import.
+* Returns `201 CREATED`. Optional with location header or created resource as response.
+* Returns `400 BAD REQUEST` for invalid input or constraint violations.
+
+#### [](#search)Search
+
+* To support pagination include the following mandatory criteria:
+
+```yml
+    pageNumber:
+      format: int32
+      description: The number of page.
+      default: 0
+      type: integer
+    pageSize:
+      format: int32
+      description: The size of page
+      default: 100
+      maximum: 1000
+      type: integer
+```
+
+and the following fields in the response:
+
+```yml
+    stream:
+      type: array
+      items:
+       $ref: '#/components/schemas/ThemeAbstract'
+    totalElements:
+      format: int64
+      description: The total elements in the resource.
+      type: integer
+    number:
+      format: int32
+      type: integer
+    size:
+      format: int32
+      type: integer
+    totalPages:
+      format: int64
+      type: integer
+```
+
+| |  Return abstracts in your page result with a minimum set of needed fields to reduce the amount of transfered data. |
+| -------------------------------------------------------------------------------------------------------------------- |
+
+### [](#put)PUT
+
+```yml
+PUT /{apiVersion}/{resources}/{id}
+```
+
+* Full update of business entity.
+* Returns `200 OK`. Optional with updated resource as response.
+* Returns `400 BAD REQUEST` if the request fails (e.g. constraint violation)
+* Returns `404 NOT FOUND` if the targeted entity is not found.
+* Include the actual response resource inside the `resource` field.
+
+Example
+
+```yml
+   UpdateThemeResponse:
+   type: object
+   properties:
+    resource:
+     $ref: '#/components/schemas/Theme'
+```
+
+| |  Make sure to include the full business entity and the most recent modificationCount retrieved by the previous GET request to avoid optimisticlock exceptions. |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+
+### [](#patch)PATCH
+
+```yml
+PATCH /{apiVersion}/{resources}/{id}
+```
+
+* Partial update of resource.
+* Returns `200 OK`. Optional with updated resource as response.
+* Returns `400 BAD REQUEST` or `404 NOT FOUND`.
+
+### [](#delete)DELETE
+
+```yml
+DELETE /{apiVersion}/{resources}/{id}
+```
+
+* Idempotent deletion.
+* Returns `204 NO CONTENT`.
+* Returns `400 BAD REQUEST` for constraint violations.
+
+## [](#error-handling)Error Handling
+
+Use `ProblemDetailResponse` as defined in [RFC 7807](https://datatracker.ietf.org) for `400`.
+
+ProblemDetailResponse 
+
+```YML
+    ProblemDetailResponse:
+      type: object
+      properties:
+        errorCode:
+          type: string
+        detail:
+          type: string
+        params:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProblemDetailParam'
+        invalidParams:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProblemDetailInvalidParam'
+    ProblemDetailParam:
+      type: object
+      properties:
+        key:
+          type: string
+        value:
+          type: string
+    ProblemDetailInvalidParam:
+      type: object
+      properties:
+        name:
+          type: string
+        message:
+          type: string
+```
+
+ProblemDetailResponse Example 
+
+```YML
+      responses:
+        200:
+          description: ExampleResource updated successfully
+        400:
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetailResponse'
+```
+
+| |  Do not include 401, 403, 500 errors in OpenAPI files. 401, 403 and 500 are handled by the framework. |
+| ------------------------------------------------------------------------------------------------------- |
+
+## [](#code-style)Code Style
+
+* Order endpoints this way: GET, POST, PUT, PATCH, DELETE.
+* Use a consistent way of indentations.
+* Use camelCase for `tag` and `operationId`.
+* Use PascalCase for object names.
+
+## [](#examples)Examples
+
+Take a look at the OpenAPI files of our official OneCX applications:<https://github.com/onecx>
+
 AI: Work with Agents
 ====================
 This page provides an overview of AI agents, their benefits, and how to set them up for your projects.
@@ -2001,290 +2285,6 @@ Example configuration to expose mf-manifest.json
         shareScope: 'angular_21'
 ---
 ```
-
-OneCX API Guidelines
-====================
-## [](#introduction)Introduction
-
-This document defines the standards and best practices for designing REST APIs using OpenAPI specifications. It ensures consistency, maintainability, and clarity across all OneCX applications. However, they may not cover every possible use case or technical scenario.
-
-## [](#general-principles)General Principles
-
-* Follow an API-first approach: design OpenAPI spec before implementation.
-* Use consistent naming and DTO patterns.
-* Prefer plural nouns for resource names.
-* Use standard HTTP methods: GET, POST, PUT, PATCH, DELETE.
-* Define your objects in the schemas tab and use references to them in your endpoint definitions.
-* Avoid code duplication, if possible reuse objects.
-* Avoid the use of quotation marks for tags, descriptions etc. if not really needed.
-
-## [](#api-versioning)API Versioning
-
-* Use versioning in the URL path: `/v1`, `/v2`, etc.
-* For internal APIs use `/internal/`.
-* Make sure to include the version into the name of your OpenAPI file e.g. `hello-world-v1.yaml`.
-* Use the `version` tag at the top of your OpenAPI file to set the version.
-
-## [](#resource-naming)Resource Naming
-
-* Use **plural** form of entity names: `/themes`, `/users`.
-* Use up to 2 path parameters. If more are needed, use the request body.
-
-## [](#mandatory-schema-fields)Mandatory Schema Fields
-
-### [](#general)General
-
-| title       | {applicationName} {external \| internal} service {version}Example: onecx-help external service V1 |
-| ----------- | ------------------------------------------------------------------------------------------------- |
-| description | Short description of the purpose of this API and which entities are targeted.                     |
-| version     | Version of the OpenAPI fileExample: 1.0.0                                                         |
-| servers     | {url}:{port} of the application                                                                   |
-| tags        | List all used tags like this \- name: {tagName}   description: short description of the purpose   |
-| paths       | Endpoint definitions                                                                              |
-| schemas     | Object definitions                                                                                |
-
-Example using mandatory schema fields 
-
-```yml
-openapi: 3.0.3
-info:
-  title: onecx-hello-world external service V1
-  description: This API provides endpoints for managing Hello World.
-  version: 1.0.0
-servers:
-  - url: "http://onecx-hello-world:8080"
-tags:
-  - name: helloV1
-    description: Managing Hello
-  - name: worldV1
-    description: Managing World
-```
-
-### [](#endpoints)Endpoints
-
-| tags        | Use camel case for all tags like {tagName}                             |
-| ----------- | ---------------------------------------------------------------------- |
-| description | Description of the purpose of this endpoint.                           |
-| operationId | Name of the generated Java method.                                     |
-| requestBody | Definition of the required object and content-type. Not needed for GET |
-| responses   | Possible response-codes including description and object definitions.  |
-
-For response description please use the following pattern: `{Resource} {operation} {status}`
-
-Examples
-
-Theme created successfully.  
-Theme not found.
-
-## [](#dto-naming-convention)DTO Naming Convention
-
-| |  Use the following conventions for the naming of responses and request bodies for **all** HTTP Methods. |
-| --------------------------------------------------------------------------------------------------------- |
-
-```yml
-<Get|Create|Update|Patch|Search><ResourceName><Request|Response>
-```
-
-Examples
-
-CreateThemeRequest  
-GetUserResponse
-
-| |  Do not include the suffix DTO in your object names. This should and will be added by the generator. If you plan to just return a sub-set of a resource, e.g. as result of an /search endpoint, name your object with the suffix Abstract. Like this for example: ThemeAbstract. |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-
-## [](#http-methods)HTTP Methods
-
-### [](#get)GET
-
-```yml
-GET /{apiVersion}/{resources}/{id}
-```
-
-* No request body.
-* Returns `200 OK` with list or single resource.
-* Returns `404 NOT FOUND` if entity does not exist.
-* Include the actual response resource inside the `resource` field.
-
-Example
-
-```yml
-  GetThemeResponse:
-   required:
-    - resource
-   type: object
-   properties:
-    resource:
-     $ref: '#/components/schemas/Theme'
-```
-
-| |  Return a full set of business and technical related fields. Make sure to include the modificationCount field to make updates possible. |
-| ----------------------------------------------------------------------------------------------------------------------------------------- |
-
-### [](#post)POST
-
-```yml
-POST /{apiVersion}/{resources}
-POST /{apiVersion}/{resources}/search
-```
-
-* Used for creation, search, or import.
-* Returns `201 CREATED`. Optional with location header or created resource as response.
-* Returns `400 BAD REQUEST` for invalid input or constraint violations.
-
-#### [](#search)Search
-
-* To support pagination include the following mandatory criteria:
-
-```yml
-    pageNumber:
-      format: int32
-      description: The number of page.
-      default: 0
-      type: integer
-    pageSize:
-      format: int32
-      description: The size of page
-      default: 100
-      maximum: 1000
-      type: integer
-```
-
-and the following fields in the response:
-
-```yml
-    stream:
-      type: array
-      items:
-       $ref: '#/components/schemas/ThemeAbstract'
-    totalElements:
-      format: int64
-      description: The total elements in the resource.
-      type: integer
-    number:
-      format: int32
-      type: integer
-    size:
-      format: int32
-      type: integer
-    totalPages:
-      format: int64
-      type: integer
-```
-
-| |  Return abstracts in your page result with a minimum set of needed fields to reduce the amount of transfered data. |
-| -------------------------------------------------------------------------------------------------------------------- |
-
-### [](#put)PUT
-
-```yml
-PUT /{apiVersion}/{resources}/{id}
-```
-
-* Full update of business entity.
-* Returns `200 OK`. Optional with updated resource as response.
-* Returns `400 BAD REQUEST` if the request fails (e.g. constraint violation)
-* Returns `404 NOT FOUND` if the targeted entity is not found.
-* Include the actual response resource inside the `resource` field.
-
-Example
-
-```yml
-   UpdateThemeResponse:
-   type: object
-   properties:
-    resource:
-     $ref: '#/components/schemas/Theme'
-```
-
-| |  Make sure to include the full business entity and the most recent modificationCount retrieved by the previous GET request to avoid optimisticlock exceptions. |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-
-### [](#patch)PATCH
-
-```yml
-PATCH /{apiVersion}/{resources}/{id}
-```
-
-* Partial update of resource.
-* Returns `200 OK`. Optional with updated resource as response.
-* Returns `400 BAD REQUEST` or `404 NOT FOUND`.
-
-### [](#delete)DELETE
-
-```yml
-DELETE /{apiVersion}/{resources}/{id}
-```
-
-* Idempotent deletion.
-* Returns `204 NO CONTENT`.
-* Returns `400 BAD REQUEST` for constraint violations.
-
-## [](#error-handling)Error Handling
-
-Use `ProblemDetailResponse` as defined in [RFC 7807](https://datatracker.ietf.org) for `400`.
-
-ProblemDetailResponse 
-
-```YML
-    ProblemDetailResponse:
-      type: object
-      properties:
-        errorCode:
-          type: string
-        detail:
-          type: string
-        params:
-          type: array
-          items:
-            $ref: '#/components/schemas/ProblemDetailParam'
-        invalidParams:
-          type: array
-          items:
-            $ref: '#/components/schemas/ProblemDetailInvalidParam'
-    ProblemDetailParam:
-      type: object
-      properties:
-        key:
-          type: string
-        value:
-          type: string
-    ProblemDetailInvalidParam:
-      type: object
-      properties:
-        name:
-          type: string
-        message:
-          type: string
-```
-
-ProblemDetailResponse Example 
-
-```YML
-      responses:
-        200:
-          description: ExampleResource updated successfully
-        400:
-          description: Bad request
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetailResponse'
-```
-
-| |  Do not include 401, 403, 500 errors in OpenAPI files. 401, 403 and 500 are handled by the framework. |
-| ------------------------------------------------------------------------------------------------------- |
-
-## [](#code-style)Code Style
-
-* Order endpoints this way: GET, POST, PUT, PATCH, DELETE.
-* Use a consistent way of indentations.
-* Use camelCase for `tag` and `operationId`.
-* Use PascalCase for object names.
-
-## [](#examples)Examples
-
-Take a look at the OpenAPI files of our official OneCX applications:<https://github.com/onecx>
 
 Process Automation
 ====================
@@ -15811,7 +15811,7 @@ Generates a feature entry page and registers feature-level routing.
 A data-driven search page with criteria, results table, header actions and API integration.
 * [Create a Detail Component (React)](angular/create-details.html)  
 Generates details page, hook/store, and related UI components for a resource.
-* [Create a React Page](#angular/create-page.adoc)  
+* [Create a React Page](react/create-page.html)  
 A minimal, ready-to-use page with header and content area.
 
 Create a UI App
@@ -16648,7 +16648,8 @@ Create a React UI App
 ====================
 What is a UI App?
 
-Unresolved include directive in modules/onecx-nx-plugins/pages/react/create-app.adoc - include::../partials/\_glossary.adoc\[\]
+A UI App is a microfrontend application built using modern web technologies such as [Angular](https://angular.de/) or [React](https://reactjs.org/). Such application is designed to seamlessly integrate with the OneCX platform, providing a consistent user experience across different modules and features.  
+Within the OneCX ecosystem, a UI App typically serves as the **front-end interface** for users to interact with various functionalities offered by OneCX. It can be a standalone application or part of a larger suite of applications, and it communicates with backend services to fetch and display data, handle user inputs, and perform various operations.
 
 | |  The UI App created with the OneCX App Generator is only the base of a functional UI application. You will need to further develop and customize the application to meet your specific requirements and business logic. |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -16712,7 +16713,26 @@ Next step may [create a feature module](create-feature.html).
 | |  The generated app contains the dependency for the OneCX React Generator (@onecx/react-generator).This allows you to easily add new features, components, and services within your app’s user interface using the OneCX React Generator functions. |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 
-Unresolved include directive in modules/onecx-nx-plugins/pages/react/create-app.adoc - include::\_integrate-into-onecx.adoc\[\]
+## [](#integrate-ui-app-into-onecx)Integrate UI App into OneCX
+
+After the generation, you need to integrate the generated App into the local running OneCX. This involves adding the search component to the routing configuration of the feature module and ensuring that it is properly linked to the rest of the application.
+
+| |  It is recommended to use the mechanism of OneCX Local environment to integrate the generated UI App into the running OneCX environment. Follow the guide in [Extend OneCX](../../onecx-local-env/extend/extend.html). |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+
+Steps for integration:
+
+* Start the application with a dedicated port  
+```bash  
+npm run start -- --port=6023 --publicHost=http://localhost:6023  
+```
+* Integrate the application into running OneCX environment with this port  
+```bash  
+./toggle-mfes.sh -a bookstore:6023  
+```
+* Add necessary data to the backend to be able to call the search component  
+(product, permissions, workspace registration, menu entry, etc.)
+* After making these changes, reload the OneCX UI and navigate to the search component route
 
 ## [](#example)Example
 
@@ -16728,8 +16748,8 @@ npm install
 
 Create a Detail Page (React)
 ====================
-| |  This page documents the React detail generator.For Angular, see [Create a Detail Component](#../generator/create-details.adoc). |
-| ---------------------------------------------------------------------------------------------------------------------------------- |
+| |  This page documents the React detail generator.For Angular, see [Create a Detail Component](../angular/create-details.html). |
+| ------------------------------------------------------------------------------------------------------------------------------- |
 
 ## [](#generate-a-detail-component)Generate a Detail Component
 
@@ -16778,8 +16798,8 @@ Default route path with ID parameter for the detail page, see routing configurat
 
 The next steps involve adapting the detail page to your specific requirements and integrating it into other parts of the application. All parts that need to be adapted after the generation are described in the following sections.
 
-* [Configure Detail Properties (React)](#./react/details/detail-properties-react.adoc)
-* [Configure Detail Tests (React)](#./react/details/detail-tests-react.adoc)
+* [Configure Detail Properties (React)](details/detail-properties-react.html)
+* [Configure Detail Tests (React)](details/detail-tests-react.html)
 
 All places that need to be adapted are marked with an action box like this one
 
@@ -16839,8 +16859,8 @@ It is designed to promote code reusability, maintainability, and separation of c
 | |  The Feature Module created with the OneCX App Generator is only the base of a functional module.You will need to further develop and customize the module to meet your specific requirements and business logic. |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 
-| |  This page documents the React feature generator.For Angular, see [Create a Feature Module](#../generator/create-feature.adoc). |
-| --------------------------------------------------------------------------------------------------------------------------------- |
+| |  This page documents the React feature generator.For Angular, see [Create a Feature Module](../angular/create-feature.html). |
+| ------------------------------------------------------------------------------------------------------------------------------ |
 
 ## [](#generate-a-feature-module)Generate a Feature Module
 
@@ -17049,10 +17069,6 @@ nx generate @onecx/react-generator:react-page book
 
 When prompted, enter `Book` as the page name and `Books` as the page title. The generator creates `BookPage` under `src/pages/book/book`, registers it and adds a route.
 
-![react generated book page](react_generated_book_page.png) 
-
-Figure 1\. Generated React page after integration into the application
-
 Create a React Search Page
 ====================
 What is a Page?
@@ -17065,8 +17081,8 @@ Search Page and Entity/Resource
 The Search Page is a specific type of page that provides a user interface for searching and displaying results based on a certain entity or resource.  
 The entity or resource represents the data model that the search page interacts with. Therefore, the resource is the base parameter for the generation of a React search page.
 
-| |  This page describes the **React** search generator (react-search). For the Angular variant, see [Create a Search Component](#../generator/create-search.adoc). |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| |  This page describes the **React** search generator (react-search). For the Angular variant, see [Create a Search Component](../angular/create-search.html). |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 
 ## [](#generate-a-react-search-page)Generate a React Search Page
 
@@ -17096,7 +17112,7 @@ If you answer **Yes**, you can specify a name for the resource/entity and the AP
 
 The generator creates a new search page within the specified feature and sets up the necessary structure and configurations.
 
-![react generated feature book search book yes](react_generated_feature_book_search_book_yes.png) 
+![generated feature book search book yes](../_images/generated_feature_book_search_book_yes.png) 
 
 Figure 1\. Example: React search page for books - answering "Yes" to customize naming
 
@@ -17145,11 +17161,11 @@ The generator also registers the page in the feature barrel `src/pages/<feature>
 
 The next steps involve adapting the search page to your specific requirements. All parts that need to be adapted after the generation are described in the following sections.
 
-1. [Configure Search Criteria](#./react/search/search-criteria.adoc)
-2. [Configure Search Results](#./react/search/search-results.adoc)
-3. [Configure Search Add-ons](#./react/search/search-add-ons.adoc)
-4. [Configure Search Tests](#./react/search/search-tests.adoc)
-5. [Map the API and Prepare Mock Data](#./react/search/mock-api.adoc)
+1. [Configure Search Criteria](search/search-criteria.html)
+2. [Configure Search Results](search/search-results.html)
+3. [Configure Search Add-ons](search/search-add-ons.html)
+4. [Configure Search Tests](search/search-tests.html)
+5. [Map the API and Prepare Mock Data](search/mock-api.html)
 
 All places that need to be adapted are marked with an action box like this one
 
@@ -17175,7 +17191,7 @@ nx generate @onecx/react-generator:react-search book
 
 This command generates a new search page **book-search** within the **book** feature with the necessary structure and configurations. The generator presets the API class name to **BookApi** used by the generated search hook. This should correspond to the created schema in the OpenAPI file.
 
-![react generated feature book search](react_generated_feature_book_search.png) 
+![generated feature book search](../_images/generated_feature_book_search.png) 
 
 Figure 2\. Excerpt of generated files and directories
 
@@ -17187,15 +17203,15 @@ You can further configure the search criteria, search results, header actions an
 ### [](#start-backend-service)Start Backend Service
 
 To have the search page working, you need a backend service running that provides the necessary API endpoints for the search functionality.  
-In case you don’t have a real backend service available, you can prepare mock data and use it with the generated search page, see [Map the API and Prepare Mock Data](#./react/search/mock-api.adoc).
+In case you don’t have a real backend service available, you can prepare mock data and use it with the generated search page, see [Map the API and Prepare Mock Data](search/mock-api.html).
 
 ### [](#preview)Preview
 
-![react generated book search component org](react_generated_book_search_component_org.png) 
+![generated book search component org](../_images/generated_book_search_component_org.png) 
 
 Figure 3\. Search UI after integration into the application
 
-![react generated book search component books](react_generated_book_search_component_books.png) 
+![generated book search component books](../_images/generated_book_search_component_books.png) 
 
 Figure 4\. Search UI with adapted search and example data
 
@@ -17207,16 +17223,12 @@ In addition to the Angular generators, the OneCX App Generator provides generato
 
 Requirements: Node, Nx, and the plugin installed locally.
 
-1. Build the workspace and the generator:
-
-npm install
+1. Build the workspace and the generator:  
+npm install  
 npm run build
-
-1. Generate a sample app (example):
-
+2. Generate a sample app (example):  
 npx nx g @onecx/react-generator:react my-sample-app
-
-1. Inspect generated Helm snippet at `helm/values.yaml` in the generated project.
+3. Inspect generated Helm snippet at `helm/values.yaml` in the generated project.
 
 Example generated snippet:
 
@@ -17236,7 +17248,7 @@ app:
       spec:
         type: ui
 
-See the Shared Generator Guide for conventions and template variables: [Shared Generator Guide](#../generator/shared-generator-guide.adoc)
+See the Shared Generator Guide for conventions and template variables: [Templates Reference](templates-reference.html)
 
 The current working directory must be the root of an existing OneCX React UI Application.
 
@@ -18910,8 +18922,8 @@ Configure Detail View (React)
 ====================
 After generating the base of the detail component, you can configure the detail view to display and manage the details of the specified resource/entity. By default, the generator creates data structures used in GET request to fetch the details of the resource/entity and display them in the detail view.
 
-| |  This section covers the React implementation. For Angular, see [Configure Detail View (Angular)](#../../generator/details/detail-properties.adoc). |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| |  This section covers the React implementation. For Angular, see [Configure Detail View (Angular)](../../angular/details/detail-properties.html). |
+| -------------------------------------------------------------------------------------------------------------------------------------------------- |
 
 ## [](#action-d1)ACTION D1
 
@@ -19307,8 +19319,8 @@ resetFormData({
 
 Configure Detail Tests (React)
 ====================
-| |  This section covers the React implementation. For Angular, see [Configure Detail Tests (Angular)](#../../generator/details/detail-tests.adoc). |
-| ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| |  This section covers the React implementation. For Angular, see [Configure Detail Tests (Angular)](../../angular/details/detail-tests.html). |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- |
 
 ## [](#action-d11)ACTION D11
 
@@ -19649,13 +19661,148 @@ node bookstore-mock-server.js
 
 The server starts and listens for incoming requests on port 3000.
 
-![react mock server running](react_mock_server_running.png) 
+![mock server running](../../_images/mock_server_running.png) 
 
 Figure 1\. Example output when the server is running and a request is made to the search endpoint
 
 ## [](#using-the-mock-api)Using the Mock API
 
 Point your application’s BFF base URL to the mock server (e.g. `http://localhost:3000`) instead of the real backend, so the generated `<Resource>Api` calls the mock endpoints. Adjust the configured BFF/proxy target of your React UI app accordingly.
+
+Configure Search Add-ons
+====================
+Besides the search criteria and results, the generated React search page contains several add-ons that you may want to adapt: the breadcrumb, the header actions (chart toggle and export), the permission gating and the translations.
+
+## [](#action-s12)ACTION S12 - Breadcrumb
+
+The header section component wires a default breadcrumb. Adjust the home target and items to match your portal base route (the `href` MFE base).
+
+| Directory | src/components/<feature>                       |
+| --------- | ---------------------------------------------- |
+| File      | <resource>-search-header-section.component.tsx |
+
+ACTION S12 in `<resource>-search-header-section.component.tsx` 
+
+```tsx
+    // ACTION S12: wire the breadcrumb home/items to your portal base route (the `href` MFE base) if needed
+    breadcrumbHome={{ icon: 'pi pi-home', url: '/' }}
+    breadcrumbItems={[{ label: t(`${SEARCH_PREFIX}.BREADCRUMB`) }]}
+```
+
+Point `breadcrumbHome.url` to your application base route and adjust the items as needed.
+
+## [](#action-s13)ACTION S13 - Permission gating
+
+The search page is wrapped in a `PortalPage` that is gated on the `<RESOURCE>#SEARCH` permission. Users without that permission do not see the page content.
+
+| Directory | src/pages/<feature>/<resource>-search |
+| --------- | ------------------------------------- |
+| File      | <resource>-search.page.tsx            |
+
+ACTION S13 in `<resource>-search.page.tsx` 
+
+```tsx
+    // ACTION S13: the page is gated on the SEARCH permission; the `standalone` flag skips gating for standalone apps
+    <PortalPage
+      permission="<RESOURCE>#SEARCH"
+      ariaLabel={t('<RESOURCE>_SEARCH.ARIA_LABEL')}
+    >
+```
+
+Generate with `--standalone` to skip permission gating for standalone apps (the `permission` prop is then omitted).
+
+| |  The matching permissions are added to helm/values.yaml during generation. Make sure the permission exists in your auth system. |
+| --------------------------------------------------------------------------------------------------------------------------------- |
+
+## [](#action-s9)ACTION S9 - Results chart
+
+The header provides a "Show chart" / "Hide chart" action. The generated handler only toggles visibility; implement the actual chart rendering.
+
+| Directory | src/pages/<feature>/<resource>-search |
+| --------- | ------------------------------------- |
+| File      | <resource>-search.page.tsx            |
+
+ACTION S9 in `<resource>-search.page.tsx` 
+
+```tsx
+  const handleToggleChart = () => {
+    // ACTION S9: render the results chart; this only toggles visibility for now
+    setChartVisible((visible) => !visible);
+  };
+```
+
+Render your chart component based on the `chartVisible` state and the current `results`.
+
+## [](#action-s10)ACTION S10 - CSV export
+
+The "Export all" header action is stubbed. Implement the CSV export of the current results.
+
+| Directory | src/pages/<feature>/<resource>-search |
+| --------- | ------------------------------------- |
+| File      | <resource>-search.page.tsx            |
+
+ACTION S10 in `<resource>-search.page.tsx` 
+
+```tsx
+  const handleExportAll = () => {
+    // ACTION S10: implement CSV export of the current results
+    if (typeof window !== 'undefined') {
+      window.alert('Export all is not implemented yet.');
+    }
+  };
+```
+
+Replace the placeholder with logic that serializes `results` to CSV and triggers a download.
+
+## [](#action-s8)ACTION S8 - Translations
+
+The generator merges i18n templates into your translation files. Every generated value is the placeholder `ACTION S8: ADD TRANSLATION`. Replace each placeholder with the actual text, and add keys for the criteria fields and result columns you introduced in [Search Criteria](search-criteria.html) and [Search Results](search-results.html).
+
+| Directory | src/assets/i18n (merged into en.json, de.json, …​) |
+| --------- | -------------------------------------------------- |
+| File      | generated from master.json                         |
+
+ACTION S8 - generated translation keys (excerpt) 
+
+```json
+{
+  "<RESOURCE>_SEARCH": {
+    "HEADER": "ACTION S8: ADD TRANSLATION",
+    "SUB_HEADER": "ACTION S8: ADD TRANSLATION",
+    "ARIA_LABEL": "ACTION S8: ADD TRANSLATION",
+    "EMPTY_RESULTS": "ACTION S8: ADD TRANSLATION",
+    "BREADCRUMB": "ACTION S8: ADD TRANSLATION",
+    "HEADER_ACTIONS": {
+      "EXPORT_ALL": "ACTION S8: ADD TRANSLATION",
+      "SHOW_CHART": "ACTION S8: ADD TRANSLATION",
+      "HIDE_CHART": "ACTION S8: ADD TRANSLATION"
+    },
+    "RESULTS": {
+      "ID": "ACTION S8: ADD TRANSLATION",
+      "ACTIONS": "ACTION S8: ADD TRANSLATION",
+      "COLUMN_GROUP": "ACTION S8: ADD TRANSLATION",
+      "COLUMN_SETTINGS": "ACTION S8: ADD TRANSLATION",
+      "NAME": "ACTION S8: ADD TRANSLATION"
+    },
+    "ERROR_MESSAGES": {
+      "SEARCH_RESULTS_LOADING_FAILED": "ACTION S8: ADD TRANSLATION"
+    },
+    "CRITERIA": {
+      "ACTIONS": {
+        "SEARCH": "ACTION S8: ADD TRANSLATION",
+        "RESET": "ACTION S8: ADD TRANSLATION"
+      },
+      "CHANGE_ME": {
+        "LABEL": "ACTION S8: ADD TRANSLATION",
+        "PLACEHOLDER": "ACTION S8: ADD TRANSLATION",
+        "ARIA_LABEL": "ACTION S8: ADD TRANSLATION"
+      }
+    }
+  }
+}
+```
+
+Replace the `CHANGE_ME` block with the keys for your actual criteria, and add a `RESULTS.<COLUMN>` key for each column.
 
 Configure Search Criteria
 ====================
@@ -19793,141 +19940,6 @@ Where **bookTitle** matches the criteria defined in the types file.
 
 | |  Keep the criteria keys in the types file, the field onChange handlers and the translation keys in sync. After adjusting the criteria, continue with mapping them to the API request in [Map the API](mock-api.html). |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-
-Configure Search Add-ons
-====================
-Besides the search criteria and results, the generated React search page contains several add-ons that you may want to adapt: the breadcrumb, the header actions (chart toggle and export), the permission gating and the translations.
-
-## [](#action-s12)ACTION S12 - Breadcrumb
-
-The header section component wires a default breadcrumb. Adjust the home target and items to match your portal base route (the `href` MFE base).
-
-| Directory | src/components/<feature>                       |
-| --------- | ---------------------------------------------- |
-| File      | <resource>-search-header-section.component.tsx |
-
-ACTION S12 in `<resource>-search-header-section.component.tsx` 
-
-```tsx
-    // ACTION S12: wire the breadcrumb home/items to your portal base route (the `href` MFE base) if needed
-    breadcrumbHome={{ icon: 'pi pi-home', url: '/' }}
-    breadcrumbItems={[{ label: t(`${SEARCH_PREFIX}.BREADCRUMB`) }]}
-```
-
-Point `breadcrumbHome.url` to your application base route and adjust the items as needed.
-
-## [](#action-s13)ACTION S13 - Permission gating
-
-The search page is wrapped in a `PortalPage` that is gated on the `<RESOURCE>#SEARCH` permission. Users without that permission do not see the page content.
-
-| Directory | src/pages/<feature>/<resource>-search |
-| --------- | ------------------------------------- |
-| File      | <resource>-search.page.tsx            |
-
-ACTION S13 in `<resource>-search.page.tsx` 
-
-```tsx
-    // ACTION S13: the page is gated on the SEARCH permission; the `standalone` flag skips gating for standalone apps
-    <PortalPage
-      permission="<RESOURCE>#SEARCH"
-      ariaLabel={t('<RESOURCE>_SEARCH.ARIA_LABEL')}
-    >
-```
-
-Generate with `--standalone` to skip permission gating for standalone apps (the `permission` prop is then omitted).
-
-| |  The matching permissions are added to helm/values.yaml during generation. Make sure the permission exists in your auth system. |
-| --------------------------------------------------------------------------------------------------------------------------------- |
-
-## [](#action-s9)ACTION S9 - Results chart
-
-The header provides a "Show chart" / "Hide chart" action. The generated handler only toggles visibility; implement the actual chart rendering.
-
-| Directory | src/pages/<feature>/<resource>-search |
-| --------- | ------------------------------------- |
-| File      | <resource>-search.page.tsx            |
-
-ACTION S9 in `<resource>-search.page.tsx` 
-
-```tsx
-  const handleToggleChart = () => {
-    // ACTION S9: render the results chart; this only toggles visibility for now
-    setChartVisible((visible) => !visible);
-  };
-```
-
-Render your chart component based on the `chartVisible` state and the current `results`.
-
-## [](#action-s10)ACTION S10 - CSV export
-
-The "Export all" header action is stubbed. Implement the CSV export of the current results.
-
-| Directory | src/pages/<feature>/<resource>-search |
-| --------- | ------------------------------------- |
-| File      | <resource>-search.page.tsx            |
-
-ACTION S10 in `<resource>-search.page.tsx` 
-
-```tsx
-  const handleExportAll = () => {
-    // ACTION S10: implement CSV export of the current results
-    if (typeof window !== 'undefined') {
-      window.alert('Export all is not implemented yet.');
-    }
-  };
-```
-
-Replace the placeholder with logic that serializes `results` to CSV and triggers a download.
-
-## [](#action-s8)ACTION S8 - Translations
-
-The generator merges i18n templates into your translation files. Every generated value is the placeholder `ACTION S8: ADD TRANSLATION`. Replace each placeholder with the actual text, and add keys for the criteria fields and result columns you introduced in [Search Criteria](search-criteria.html) and [Search Results](search-results.html).
-
-| Directory | src/assets/i18n (merged into en.json, de.json, …​) |
-| --------- | -------------------------------------------------- |
-| File      | generated from master.json                         |
-
-ACTION S8 - generated translation keys (excerpt) 
-
-```json
-{
-  "<RESOURCE>_SEARCH": {
-    "HEADER": "ACTION S8: ADD TRANSLATION",
-    "SUB_HEADER": "ACTION S8: ADD TRANSLATION",
-    "ARIA_LABEL": "ACTION S8: ADD TRANSLATION",
-    "EMPTY_RESULTS": "ACTION S8: ADD TRANSLATION",
-    "BREADCRUMB": "ACTION S8: ADD TRANSLATION",
-    "HEADER_ACTIONS": {
-      "EXPORT_ALL": "ACTION S8: ADD TRANSLATION",
-      "SHOW_CHART": "ACTION S8: ADD TRANSLATION",
-      "HIDE_CHART": "ACTION S8: ADD TRANSLATION"
-    },
-    "RESULTS": {
-      "ID": "ACTION S8: ADD TRANSLATION",
-      "ACTIONS": "ACTION S8: ADD TRANSLATION",
-      "COLUMN_GROUP": "ACTION S8: ADD TRANSLATION",
-      "COLUMN_SETTINGS": "ACTION S8: ADD TRANSLATION",
-      "NAME": "ACTION S8: ADD TRANSLATION"
-    },
-    "ERROR_MESSAGES": {
-      "SEARCH_RESULTS_LOADING_FAILED": "ACTION S8: ADD TRANSLATION"
-    },
-    "CRITERIA": {
-      "ACTIONS": {
-        "SEARCH": "ACTION S8: ADD TRANSLATION",
-        "RESET": "ACTION S8: ADD TRANSLATION"
-      },
-      "CHANGE_ME": {
-        "LABEL": "ACTION S8: ADD TRANSLATION",
-        "PLACEHOLDER": "ACTION S8: ADD TRANSLATION",
-        "ARIA_LABEL": "ACTION S8: ADD TRANSLATION"
-      }
-    }
-  }
-}
-```
-
-Replace the `CHANGE_ME` block with the keys for your actual criteria, and add a `RESULTS.<COLUMN>` key for each column.
 
 Configure Search Results
 ====================
@@ -20965,7 +20977,7 @@ Have lower Angular package version than the Shell or respective preloader
 Impact: Broken environment
 
 * Check the Shell version and ensure your App uses an equal or lower Angular version.
-* Please refer to this [Troubleshooting Guide shell related section](#documentation:onecx-docs-dev:guides/troubleshooting.adoc#shell-related) on how to use DevTools to inspect shared packages.
+* Please refer to this [Troubleshooting Guide shell related section](../docs-guides-ui/troubleshooting/shell-compatibility.html#devtools-inspection) on how to use DevTools to inspect shared packages.
 
 Constructed using @onecx/angular-webcomponents
 
@@ -21030,14 +21042,14 @@ Sharing is done with '^'
 Impact: We should share as much as possible
 
 * Use caret '^' for all shared package versions in package.json (except rxjs, which should use '\~').
-* Refer to the [Troubleshooting Guide installed packages section](#documentation:onecx-docs-dev:guides/troubleshooting.adoc#installed-packages) for correct range and examples.
+* Refer to the [Troubleshooting Guide installed packages section](../docs-guides-ui/troubleshooting/general-issues.html#package-sharing) for correct range and examples.
 
 Angular, PrimeNG, NGRX and OneCX packages are shared
 
 Impact: Broken application
 
 * In webpack.config.js, share all required packages
-* Refer to the [Troubleshooting Guide webpack config section](#documentation:onecx-docs-dev:guides/troubleshooting.adoc#webpack-configuration) for correct sharing syntax and examples.
+* Refer to the [Troubleshooting Guide webpack config section](../docs-guides-ui/troubleshooting/general-issues.html#package-sharing) for correct sharing syntax and examples.
 
 Share @onecx/angular-utils library
 
@@ -21149,6 +21161,321 @@ The `<table>` rendered by `ocx-data-table` always has an accessible name. By def
 The input exists on `ocx-data-table` and is forwarded by `ocx-data-view` and `ocx-interactive-data-view`.
 
 The row expansion toggle sets `aria-expanded` and only references the expanded row with `aria-controls` while that row is rendered, so the reference always points to an existing element.
+
+Contribution &amp; Testing
+====================
+This page describes how to verify a change to the OneCX UI libraries before it is merged. Choose the tier by the **scope of the change** — how far the change has to travel to be exercised.
+
+## [](#which-tier)Which tier is your change?
+
+* [Local-only](local-only.html) — the change is fully exercised by the library’s own unit tests and Storybook.
+* [Integration](integration.html) — the source change is in a library and it must be verified inside the OneCX Shell together with one or more local applications.
+* [Application-only](application-only.html) — the source change is confined to a single OneCX application.
+
+## [](#related)Related
+
+* [OneCX Local Environment](../../onecx-local-env/index.html) — setting up a local OneCX environment and running custom applications.
+* [Running Custom Applications in OneCX](../../onecx-docs-start/first-app/running%5Fcustom%5Fapps%5Foverview.html) — running and testing applications locally.
+
+Integration Testing
+====================
+If a library change has to be exercised inside the OneCX Shell together with local applications, build the libraries locally and copy them into the `node_modules` folders of the targets that need to see the change. Pick one route and follow it end to end:
+
+* Route 1 — shell-wide verification: copy the built libraries to the shell root, the relevant preloader(s), and every app you will run.
+* Route 2 — single-app verification: copy the built libraries only to the one app you will run.
+
+Use route 1 when the OneCX Shell and/or its relevant preloader(s) must be included in the test run — this applies whether you will exercise the change in a single application or in multiple applications. Use route 2 when the library change can be validated inside a single application and does not require any shell or preloader changes. Do not mix the routes in one run.
+
+## [](#prerequisites)Prerequisites
+
+Before proceeding, make sure you have read the following documentation:
+
+* [OneCX Local Environment](../../onecx-local-env/index.html)
+
+These resources provide essential background on setting up a local OneCX environment and running custom applications.**This guide assumes you already know how to start OneCX locally and how to replace application images with local versions.**
+
+## [](#preparing-the-library-checkout)Preparing the library checkout
+
+To begin making changes and contributing to the libraries:
+
+1. Fork the repository: <https://github.com/onecx/onecx-portal-ui-libs>  
+**Important:** Do **not** just copy the `main` branch. You may need to work on other branches to apply changes to other library release lines.
+2. Clone your fork to your local machine. The command below assumes that you named your fork `onecx-portal-ui-libs`:  
+```bash  
+git clone https://github.com/<YOUR_USER_NAME>/onecx-portal-ui-libs  
+```
+3. Navigate to the cloned repository directory and install dependencies:  
+```bash  
+cd onecx-portal-ui-libs && npm i  
+```
+4. Open the project in your preferred code editor (e.g., VS Code) and start making your changes.
+
+| |  Checkpoint At this point you should have…​ a fork of the onecx-portal-ui-libs repository in your GitHub account. a local clone of said fork on your machine. installed all dependencies using npm i. made some changes to the codebase. |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+
+## [](#testing-the-changes-locally)Testing the changes locally
+
+Choose the route that matches your scenario and follow only that path.
+
+### [](#route-1-shell-wide-verification)Route 1: shell-wide verification
+
+Use this route for a library change that must be verified across the shell and one or more local applications.
+
+#### [](#route-1-identify-relative-paths)1\. Identify the relative paths
+
+Before copying the built libraries, decide which application(s) you want to test the change in. Then determine the relative paths from the root of `onecx-portal-ui-libs` to the shell root, the relevant preloader(s), and the app(s) you will run. The relative paths will be used later and might look something like this:
+
+* For the shell root, e.g.:  
+```none  
+../onecx-shell-ui  
+```
+* For the preloader(s) that load the changed libraries, e.g.:  
+```none  
+../onecx-shell-ui/pre_loaders/angular-19  
+```
+* For the app(s), e.g.:  
+```none  
+../../apps/my-cool-app  
+```
+
+#### [](#route-1-create-copy-build-to-file)2\. Create the `.copy-build-to` file
+
+Create an empty file named `.copy-build-to` in the root of **onecx-portal-ui-libs**. This file will contain the paths to the `node_modules` folders that the build output should be copied to.
+
+The file can contain multiple paths, one per line. Each path must be relative to the root of **onecx-portal-ui-libs** and must point to the `@onecx` folder inside the `node_modules` folder of the target project. For route 1, keep only the shell, the relevant preloader(s), and the apps you selected.
+
+#### [](#route-1-add-paths-to-copy-build-to)3\. Add paths to `.copy-build-to`
+
+Use the relative paths from step 1 and follow these patterns.
+
+**For the shell root**
+
+Append `/node_modules/@onecx` to the shell path.
+
+Example:
+
+```none
+../onecx-shell-ui/node_modules/@onecx
+```
+
+**For the preloader(s)**
+
+Add one line for each preloader that loads the libraries you changed or that the application(s) you are testing depend on. The shell also loads the libraries through its preloaders. There is one preloader for each supported framework and major version: each preloader is a separate sub-project that bundles the @onecx/ libraries for that combination and pins the `@onecx/` version range it was built against. The current preloaders are listed in the following table: 
+
+| Preloader               | Framework & version |
+| ----------------------- | ------------------- |
+| pre\_loaders/angular-18 | Angular 18          |
+| pre\_loaders/angular-19 | Angular 19          |
+| pre\_loaders/angular-20 | Angular 20          |
+| pre\_loaders/angular-21 | Angular 21          |
+| pre\_loaders/react-19   | React 19            |
+
+Append `/node_modules/@onecx` to the preloader path of every preloader that loads the libraries you changed or that the application(s) you are testing depend on. For example, if you are testing an Angular 19 application:
+
++
+
+```none
+../onecx-shell-ui/pre_loaders/angular-19/node_modules/@onecx
+```
+
+**For the app(s)**
+
+Append `/node_modules/@onecx` to each app path.
+
+Example:
+
+```none
+../../apps/my-cool-app/node_modules/@onecx
+```
+
+**Note:** Do **not** add a trailing `/` to any of the paths.
+
+| |  Checkpoint At this point, your .copy-build-to file should contain only the route 1 targets you selected: the shell root, the relevant preloader(s), and the app(s) you will run. Each path should be on a new line and point to the @onecx folder inside the node\_modules folder of the target project. The file might look something like this: ../onecx-shell-ui/node\_modules/@onecx ../onecx-shell-ui/pre\_loaders/angular-19/node\_modules/@onecx ../../apps/my-cool-app/node\_modules/@onecx |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+
+#### [](#route-1-build-and-copy-the-libraries)4\. Build and copy the libraries
+
+Once you have correctly set up the `.copy-build-to` file, you are ready to build and copy the libraries to the specified paths.
+
+Before building, remove potentially outdated cached builds by running:
+
+```bash
+rm -rf dist .nx/cache
+```
+
+Afterwards, build and copy the libraries by running:
+
+```bash
+npm run build-copy
+```
+
+| |  Checkpoint At this point, you should see terminal output indicating that the libraries have been built and copied to the route 1 targets. If you encounter any errors, refer to the error messages and ensure that the paths in the .copy-build-to file are correct. |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+
+#### [](#route-1-prepare-the-shell-and-apps-for-local-testing)5\. Prepare the shell and apps for local testing
+
+Before running the shell and app(s) with the locally built libraries, you need to make some adjustments to ensure the local versions are used correctly:
+
+1. Open the `package.json` files of the shell root, each preloader, and each app that the libraries were copied to.
+2. Increase the version numbers of the affected `@onecx/*` packages so the local builds are picked up. Use the same deliberately high temporary version in every participating project. For example, set the affected dependencies to `999.0.0`:  
+```json  
+"@onecx/angular-integration-interface": "999.0.0"  
+```  
+If several `@onecx/*` packages were overwritten, set each affected package in the shell, the preloader(s), and the app(s) to the same temporary version.
+3. **Do not** run `npm install` after changing the version numbers.
+4. Before running the app(s), delete any build caches to ensure a clean build environment.  
+```bash  
+rm -rf dist .nx/cache .angular  
+```
+5. Before running the shell, delete the build caches of each preloader you updated and of the shell root itself to ensure a clean build environment.  
+For example, to clear the `angular-19` preloader and the shell root:  
+```bash  
+rm -rf pre_loaders/angular-19/dist pre_loaders/angular-19/.nx/cache dist .nx/cache  
+```  
+If you updated several preloaders, clear the `dist` and `.nx/cache` of each of them in the same way.  
+| |  Checkpoint At this point, you should have updated the version numbers in the package.json files of the shell, the preloader(s), and the app(s) where the libraries were copied to. Every participating project should use the same temporary version, such as 999.0.0. Additionally, you should have deleted any build caches to ensure a clean build environment. |  
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+
+#### [](#route-1-run-onecx-shell-and-apps)6\. Run OneCX Shell and the app(s)
+
+After completing the previous steps, you are now ready to run OneCX Shell and the app(s) with your local library changes.
+
+To do so, follow the documentation on [running custom applications locally](../../onecx-docs-start/first-app/running%5Fcustom%5Fapps%5Foverview.html).
+
+| |  The steps for running the shell should match the steps for running existing OneCX core apps. |
+| ----------------------------------------------------------------------------------------------- |
+
+### [](#route-2-single-app-verification)Route 2: single-app verification
+
+Use this route for a library change that only needs one application to confirm the integration path.
+
+#### [](#route-2-identify-relative-path)1\. Identify the relative path
+
+Before copying the built libraries, decide which single application you want to test the change in. Then determine the relative path from the root of `onecx-portal-ui-libs` to that app. The relative path will be used later and might look something like this:
+
+* For the app, e.g.:  
+```none  
+../../apps/my-cool-app  
+```
+
+#### [](#route-2-create-copy-build-to-file)2\. Create the `.copy-build-to` file
+
+Create an empty file named `.copy-build-to` in the root of **onecx-portal-ui-libs**. This file will contain the path to the `node_modules` folder that the build output should be copied to.
+
+The file can contain one path on a single line. The path must be relative to the root of **onecx-portal-ui-libs** and must point to the `@onecx` folder inside the `node_modules` folder of the target app. For route 2, do not add the shell or any preloader paths.
+
+#### [](#route-2-add-path-to-copy-build-to)3\. Add the path to `.copy-build-to`
+
+Append `/node_modules/@onecx` to the app path.
+
+Example:
+
+```none
+../../apps/my-cool-app/node_modules/@onecx
+```
+
+**Note:** Do **not** add a trailing `/`.
+
+| |  Checkpoint At this point, your .copy-build-to file should contain only the route 2 target you selected: the single app you will run. The file should contain one path on its own line, pointing to the @onecx folder inside the node\_modules folder of that app. The file might look something like this: ../../apps/my-cool-app/node\_modules/@onecx |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+
+#### [](#route-2-build-and-copy-the-libraries)4\. Build and copy the libraries
+
+Once you have correctly set up the `.copy-build-to` file, you are ready to build and copy the libraries to the specified path.
+
+Before building, remove potentially outdated cached builds by running:
+
+```bash
+rm -rf dist .nx/cache
+```
+
+Afterwards, build and copy the libraries by running:
+
+```bash
+npm run build-copy
+```
+
+| |  Checkpoint At this point, you should see terminal output indicating that the libraries have been built and copied to the route 2 target. If you encounter any errors, refer to the error messages and ensure that the path in the .copy-build-to file is correct. |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+
+#### [](#route-2-prepare-the-app-for-local-testing)5\. Prepare the app for local testing
+
+Before running the app with the locally built libraries, you need to make some adjustments to ensure the local versions are used correctly:
+
+1. Open the `package.json` file of the app that the libraries were copied to.
+2. Increase the version numbers of the affected `@onecx/*` packages so the local builds are picked up. Use the same deliberately high temporary version in the app as the other affected projects. For example, set the affected dependencies to `999.0.0`:  
+```json  
+"@onecx/angular-integration-interface": "999.0.0"  
+```  
+If several `@onecx/*` packages were overwritten, set each affected package in the app to the same temporary version.
+3. **Do not** run `npm install` after changing the version numbers.
+4. Delete the app build caches to ensure a clean build environment.  
+```bash  
+rm -rf dist .nx/cache .angular  
+```  
+| |  Checkpoint At this point, you should have updated the version numbers in the package.json file of the app where the libraries were copied to. The app should use the same temporary version, such as 999.0.0, for every affected @onecx/\* package. Additionally, you should have deleted the app build caches to ensure a clean build environment. |  
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+
+#### [](#route-2-run-the-app)6\. Run the app
+
+After completing the previous steps, you are now ready to run the app with your local library changes.
+
+To do so, follow the documentation on [running custom applications locally](../../onecx-docs-start/first-app/running%5Fcustom%5Fapps%5Foverview.html).
+
+## [](#related)Related
+
+* [Contribution & Testing](index.html) — the overview and the other verification tiers.
+* [Local-only testing](local-only.html) — verifying a change with the library’s own unit tests and Storybook.
+* [Application-only testing](application-only.html) — testing a change confined to a single OneCX application.
+
+Application-only Testing
+====================
+If you’ve modified an existing OneCX application (e.g. OneCX Theme UI) and the change is confined to that app, no rebuild of the shell or the libraries is required.
+
+## [](#testing-the-application)Testing the application
+
+You can use the same options as described in [Running and Testing Applications](../../onecx-docs-start/first-app/running%5Fcustom%5Fapps%5Foverview.html#running-and-testing-applications):
+
+* You can follow the [automatic image build process](../../onecx-docs-start/first-app/image%5Fbuild%5Fautomatic.html) and use the build context in `docker-compose.yaml` to build the image from your local application each time you run Docker Compose.
+* You can follow the [manual image build process](../../onecx-docs-start/first-app/image%5Fbuild%5Fmanual.html) to build a local image in the application and adjust the .env UI variable to use your local image.
+* You can set up your application for hot reloading as described in [Hot Reload](../../onecx-docs-start/first-app/enable%5Fhot%5Freload.html) for faster development and testing.
+
+## [](#related)Related
+
+* [Contribution & Testing](index.html) — the overview and the other verification tiers.
+* [Local-only testing](local-only.html) — verifying a change with the library’s own unit tests and Storybook.
+* [Integration testing](integration.html) — building the libraries locally and copying them into the shell and apps.
+
+Local-only Testing
+====================
+If a change is confined to a library, verify logic with the library’s unit tests and UI surfaces with Storybook. Library-local verification therefore uses unit tests for logic and Storybook for UI; no shell, no application, and no local OneCX environment are required when those suffice. Verify in the **onecx-portal-ui-libs** repository alone.
+
+If the library change later needs shell or application verification, continue with Integration testing. If the source change is confined to a single OneCX application, use Application-only testing instead.
+
+## [](#running-the-tests)Running the tests
+
+1. Run the unit tests. The repository root exposes an `nx` test target that runs the tests of the affected projects:  
+```bash  
+npm test  
+```
+2. If the change affects how a component looks or behaves, also open the Storybook for the affected library to inspect it manually. Every Angular library exposes a `storybook` `nx` target:  
+```bash  
+nx run <library>:storybook  
+```  
+For example, to open the Storybook of `angular-accelerator`:  
+```bash  
+nx run angular-accelerator:storybook  
+```
+
+## [](#next)When the change needs more than the library’s own tests
+
+If the source change is a library and it has to run inside the OneCX Shell and one or more local applications, continue with the [Integration testing](integration.html) guide. If the source change is confined to a single OneCX application, use the [Application-only testing](application-only.html) guide.
+
+## [](#related)Related
+
+* [Contribution & Testing](index.html) — the overview and the other verification tiers.
+* [Integration testing](integration.html) — building the libraries locally and copying them into the shell and apps.
+* [Application-only testing](application-only.html) — testing a change confined to a single application.
 
 OneCX Consent
 ====================
@@ -21576,6 +21903,37 @@ A `TranslationKey` is either a plain string key or a `{ key, parameters }` objec
 
 When a detail item is icon-only (it has an `icon` but no `value`), the translation for `valueTooltipKey` is also rendered as a screen-reader-only text alternative for the value, so the icon stays accessible without visible text.
 
+OneCX Tooltip Directive
+====================
+## [](#overview)Overview
+
+The `OcxTooltipDirective` (`ocxTooltip`) from `@onecx/angular-accelerator` extends the Optimus UI tooltip (`@openng/optimus-ui/tooltip`). It shows the tooltip on hover and focus, links the tooltip to its host via `aria-describedby` and closes the tooltip with the `Escape` key. All inputs of the Optimus UI tooltip, e.g. `tooltipPosition` or `tooltipOptions`, can be used as well.
+
+```html
+<button type="button" [ocxTooltip]="'Save the changes'" tooltipPosition="top">Save</button>
+```
+
+## [](#inputs)Inputs
+
+| Name             | Type                               | Default   | Description |                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ---------------- | ---------------------------------- | --------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ocxTooltip       | string \| TemplateRef<HTMLElement> | undefined | undefined   | Content of the tooltip. If empty, no tooltip is shown.                                                                                                                                                                                                                                                                                                                                                                                        |
+| ocxTooltipCursor | string \| null                     | undefined | 'pointer'   | CSS cursor applied to the host element while a tooltip text is set. Not set or undefined: pointer is applied. Any CSS cursor value, e.g. default or help: that value is applied instead. An empty string falls back to pointer. null: the directive does not set or remove the cursor style, so the host’s own styling applies. When the tooltip text is cleared or the input changes to null, the host’s previous inline cursor is restored. |
+
+## [](#cursor)Cursor
+
+By default, the directive applies `cursor: pointer` to its host as an inline style. A pointer cursor signals that an element is clickable. On elements that do nothing when clicked, e.g. labels or icons, use `ocxTooltipCursor` to apply a fitting cursor instead:
+
+```html
+<!-- Use the default cursor -->
+<span [ocxTooltip]="'Additional information'" ocxTooltipCursor="default">Label</span>
+
+<!-- Keep the cursor defined by the host's own styles -->
+<span class="my-label" [ocxTooltip]="'Additional information'" [ocxTooltipCursor]="null">Label</span>
+```
+
+The data table column header labels with a tooltip use `cursor: default`.
+
 OneCX SearchHeader
 ====================
 ## [](#overview)Overview
@@ -21695,352 +22053,6 @@ __Table 4\. SearchConfigData interface__
 | fieldValues         | { \[key: string\]: string } | Data values to display.                                            |
 | displayedColumnsIds | string\[\]                  | List of columns to display.                                        |
 | viewMode            | 'basic' \| 'advanced'       | The viewMode for displaying input fields as 'basic' or 'advanced'. |
-
-Application-only Testing
-====================
-If you’ve modified an existing OneCX application (e.g. OneCX Theme UI) and the change is confined to that app, no rebuild of the shell or the libraries is required.
-
-## [](#testing-the-application)Testing the application
-
-You can use the same options as described in [Running and Testing Applications](../../onecx-docs-start/first-app/running%5Fcustom%5Fapps%5Foverview.html#running-and-testing-applications):
-
-* You can follow the [automatic image build process](../../onecx-docs-start/first-app/image%5Fbuild%5Fautomatic.html) and use the build context in `docker-compose.yaml` to build the image from your local application each time you run Docker Compose.
-* You can follow the [manual image build process](../../onecx-docs-start/first-app/image%5Fbuild%5Fmanual.html) to build a local image in the application and adjust the .env UI variable to use your local image.
-* You can set up your application for hot reloading as described in [Hot Reload](../../onecx-docs-start/first-app/enable%5Fhot%5Freload.html) for faster development and testing.
-
-## [](#related)Related
-
-* [Contribution & Testing](index.html) — the overview and the other verification tiers.
-* [Local-only testing](local-only.html) — verifying a change with the library’s own unit tests and Storybook.
-* [Integration testing](integration.html) — building the libraries locally and copying them into the shell and apps.
-
-Contribution &amp; Testing
-====================
-This page describes how to verify a change to the OneCX UI libraries before it is merged. Choose the tier by the **scope of the change** — how far the change has to travel to be exercised.
-
-## [](#which-tier)Which tier is your change?
-
-* [Local-only](local-only.html) — the change is fully exercised by the library’s own unit tests and Storybook.
-* [Integration](integration.html) — the source change is in a library and it must be verified inside the OneCX Shell together with one or more local applications.
-* [Application-only](application-only.html) — the source change is confined to a single OneCX application.
-
-## [](#related)Related
-
-* [OneCX Local Environment](../../onecx-local-env/index.html) — setting up a local OneCX environment and running custom applications.
-* [Running Custom Applications in OneCX](../../onecx-docs-start/first-app/running%5Fcustom%5Fapps%5Foverview.html) — running and testing applications locally.
-
-Integration Testing
-====================
-If a library change has to be exercised inside the OneCX Shell together with local applications, build the libraries locally and copy them into the `node_modules` folders of the targets that need to see the change. Pick one route and follow it end to end:
-
-* Route 1 — shell-wide verification: copy the built libraries to the shell root, the relevant preloader(s), and every app you will run.
-* Route 2 — single-app verification: copy the built libraries only to the one app you will run.
-
-Use route 1 when the OneCX Shell and/or its relevant preloader(s) must be included in the test run — this applies whether you will exercise the change in a single application or in multiple applications. Use route 2 when the library change can be validated inside a single application and does not require any shell or preloader changes. Do not mix the routes in one run.
-
-## [](#prerequisites)Prerequisites
-
-Before proceeding, make sure you have read the following documentation:
-
-* [OneCX Local Environment](../../onecx-local-env/index.html)
-
-These resources provide essential background on setting up a local OneCX environment and running custom applications.**This guide assumes you already know how to start OneCX locally and how to replace application images with local versions.**
-
-## [](#preparing-the-library-checkout)Preparing the library checkout
-
-To begin making changes and contributing to the libraries:
-
-1. Fork the repository: <https://github.com/onecx/onecx-portal-ui-libs>  
-**Important:** Do **not** just copy the `main` branch. You may need to work on other branches to apply changes to other library release lines.
-2. Clone your fork to your local machine. The command below assumes that you named your fork `onecx-portal-ui-libs`:  
-```bash  
-git clone https://github.com/<YOUR_USER_NAME>/onecx-portal-ui-libs  
-```
-3. Navigate to the cloned repository directory and install dependencies:  
-```bash  
-cd onecx-portal-ui-libs && npm i  
-```
-4. Open the project in your preferred code editor (e.g., VS Code) and start making your changes.
-
-| |  Checkpoint At this point you should have…​ a fork of the onecx-portal-ui-libs repository in your GitHub account. a local clone of said fork on your machine. installed all dependencies using npm i. made some changes to the codebase. |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-
-## [](#testing-the-changes-locally)Testing the changes locally
-
-Choose the route that matches your scenario and follow only that path.
-
-### [](#route-1-shell-wide-verification)Route 1: shell-wide verification
-
-Use this route for a library change that must be verified across the shell and one or more local applications.
-
-#### [](#route-1-identify-relative-paths)1\. Identify the relative paths
-
-Before copying the built libraries, decide which application(s) you want to test the change in. Then determine the relative paths from the root of `onecx-portal-ui-libs` to the shell root, the relevant preloader(s), and the app(s) you will run. The relative paths will be used later and might look something like this:
-
-* For the shell root, e.g.:  
-```none  
-../onecx-shell-ui  
-```
-* For the preloader(s) that load the changed libraries, e.g.:  
-```none  
-../onecx-shell-ui/pre_loaders/angular-19  
-```
-* For the app(s), e.g.:  
-```none  
-../../apps/my-cool-app  
-```
-
-#### [](#route-1-create-copy-build-to-file)2\. Create the `.copy-build-to` file
-
-Create an empty file named `.copy-build-to` in the root of **onecx-portal-ui-libs**. This file will contain the paths to the `node_modules` folders that the build output should be copied to.
-
-The file can contain multiple paths, one per line. Each path must be relative to the root of **onecx-portal-ui-libs** and must point to the `@onecx` folder inside the `node_modules` folder of the target project. For route 1, keep only the shell, the relevant preloader(s), and the apps you selected.
-
-#### [](#route-1-add-paths-to-copy-build-to)3\. Add paths to `.copy-build-to`
-
-Use the relative paths from step 1 and follow these patterns.
-
-**For the shell root**
-
-Append `/node_modules/@onecx` to the shell path.
-
-Example:
-
-```none
-../onecx-shell-ui/node_modules/@onecx
-```
-
-**For the preloader(s)**
-
-Add one line for each preloader that loads the libraries you changed or that the application(s) you are testing depend on. The shell also loads the libraries through its preloaders. There is one preloader for each supported framework and major version: each preloader is a separate sub-project that bundles the @onecx/ libraries for that combination and pins the `@onecx/` version range it was built against. The current preloaders are listed in the following table: 
-
-| Preloader               | Framework & version |
-| ----------------------- | ------------------- |
-| pre\_loaders/angular-18 | Angular 18          |
-| pre\_loaders/angular-19 | Angular 19          |
-| pre\_loaders/angular-20 | Angular 20          |
-| pre\_loaders/angular-21 | Angular 21          |
-| pre\_loaders/react-19   | React 19            |
-
-Append `/node_modules/@onecx` to the preloader path of every preloader that loads the libraries you changed or that the application(s) you are testing depend on. For example, if you are testing an Angular 19 application:
-
-+
-
-```none
-../onecx-shell-ui/pre_loaders/angular-19/node_modules/@onecx
-```
-
-**For the app(s)**
-
-Append `/node_modules/@onecx` to each app path.
-
-Example:
-
-```none
-../../apps/my-cool-app/node_modules/@onecx
-```
-
-**Note:** Do **not** add a trailing `/` to any of the paths.
-
-| |  Checkpoint At this point, your .copy-build-to file should contain only the route 1 targets you selected: the shell root, the relevant preloader(s), and the app(s) you will run. Each path should be on a new line and point to the @onecx folder inside the node\_modules folder of the target project. The file might look something like this: ../onecx-shell-ui/node\_modules/@onecx ../onecx-shell-ui/pre\_loaders/angular-19/node\_modules/@onecx ../../apps/my-cool-app/node\_modules/@onecx |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-
-#### [](#route-1-build-and-copy-the-libraries)4\. Build and copy the libraries
-
-Once you have correctly set up the `.copy-build-to` file, you are ready to build and copy the libraries to the specified paths.
-
-Before building, remove potentially outdated cached builds by running:
-
-```bash
-rm -rf dist .nx/cache
-```
-
-Afterwards, build and copy the libraries by running:
-
-```bash
-npm run build-copy
-```
-
-| |  Checkpoint At this point, you should see terminal output indicating that the libraries have been built and copied to the route 1 targets. If you encounter any errors, refer to the error messages and ensure that the paths in the .copy-build-to file are correct. |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-
-#### [](#route-1-prepare-the-shell-and-apps-for-local-testing)5\. Prepare the shell and apps for local testing
-
-Before running the shell and app(s) with the locally built libraries, you need to make some adjustments to ensure the local versions are used correctly:
-
-1. Open the `package.json` files of the shell root, each preloader, and each app that the libraries were copied to.
-2. Increase the version numbers of the affected `@onecx/*` packages so the local builds are picked up. Use the same deliberately high temporary version in every participating project. For example, set the affected dependencies to `999.0.0`:  
-```json  
-"@onecx/angular-integration-interface": "999.0.0"  
-```  
-If several `@onecx/*` packages were overwritten, set each affected package in the shell, the preloader(s), and the app(s) to the same temporary version.
-3. **Do not** run `npm install` after changing the version numbers.
-4. Before running the app(s), delete any build caches to ensure a clean build environment.  
-```bash  
-rm -rf dist .nx/cache .angular  
-```
-5. Before running the shell, delete the build caches of each preloader you updated and of the shell root itself to ensure a clean build environment.  
-For example, to clear the `angular-19` preloader and the shell root:  
-```bash  
-rm -rf pre_loaders/angular-19/dist pre_loaders/angular-19/.nx/cache dist .nx/cache  
-```  
-If you updated several preloaders, clear the `dist` and `.nx/cache` of each of them in the same way.  
-| |  Checkpoint At this point, you should have updated the version numbers in the package.json files of the shell, the preloader(s), and the app(s) where the libraries were copied to. Every participating project should use the same temporary version, such as 999.0.0. Additionally, you should have deleted any build caches to ensure a clean build environment. |  
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-
-#### [](#route-1-run-onecx-shell-and-apps)6\. Run OneCX Shell and the app(s)
-
-After completing the previous steps, you are now ready to run OneCX Shell and the app(s) with your local library changes.
-
-To do so, follow the documentation on [running custom applications locally](../../onecx-docs-start/first-app/running%5Fcustom%5Fapps%5Foverview.html).
-
-| |  The steps for running the shell should match the steps for running existing OneCX core apps. |
-| ----------------------------------------------------------------------------------------------- |
-
-### [](#route-2-single-app-verification)Route 2: single-app verification
-
-Use this route for a library change that only needs one application to confirm the integration path.
-
-#### [](#route-2-identify-relative-path)1\. Identify the relative path
-
-Before copying the built libraries, decide which single application you want to test the change in. Then determine the relative path from the root of `onecx-portal-ui-libs` to that app. The relative path will be used later and might look something like this:
-
-* For the app, e.g.:  
-```none  
-../../apps/my-cool-app  
-```
-
-#### [](#route-2-create-copy-build-to-file)2\. Create the `.copy-build-to` file
-
-Create an empty file named `.copy-build-to` in the root of **onecx-portal-ui-libs**. This file will contain the path to the `node_modules` folder that the build output should be copied to.
-
-The file can contain one path on a single line. The path must be relative to the root of **onecx-portal-ui-libs** and must point to the `@onecx` folder inside the `node_modules` folder of the target app. For route 2, do not add the shell or any preloader paths.
-
-#### [](#route-2-add-path-to-copy-build-to)3\. Add the path to `.copy-build-to`
-
-Append `/node_modules/@onecx` to the app path.
-
-Example:
-
-```none
-../../apps/my-cool-app/node_modules/@onecx
-```
-
-**Note:** Do **not** add a trailing `/`.
-
-| |  Checkpoint At this point, your .copy-build-to file should contain only the route 2 target you selected: the single app you will run. The file should contain one path on its own line, pointing to the @onecx folder inside the node\_modules folder of that app. The file might look something like this: ../../apps/my-cool-app/node\_modules/@onecx |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-
-#### [](#route-2-build-and-copy-the-libraries)4\. Build and copy the libraries
-
-Once you have correctly set up the `.copy-build-to` file, you are ready to build and copy the libraries to the specified path.
-
-Before building, remove potentially outdated cached builds by running:
-
-```bash
-rm -rf dist .nx/cache
-```
-
-Afterwards, build and copy the libraries by running:
-
-```bash
-npm run build-copy
-```
-
-| |  Checkpoint At this point, you should see terminal output indicating that the libraries have been built and copied to the route 2 target. If you encounter any errors, refer to the error messages and ensure that the path in the .copy-build-to file is correct. |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-
-#### [](#route-2-prepare-the-app-for-local-testing)5\. Prepare the app for local testing
-
-Before running the app with the locally built libraries, you need to make some adjustments to ensure the local versions are used correctly:
-
-1. Open the `package.json` file of the app that the libraries were copied to.
-2. Increase the version numbers of the affected `@onecx/*` packages so the local builds are picked up. Use the same deliberately high temporary version in the app as the other affected projects. For example, set the affected dependencies to `999.0.0`:  
-```json  
-"@onecx/angular-integration-interface": "999.0.0"  
-```  
-If several `@onecx/*` packages were overwritten, set each affected package in the app to the same temporary version.
-3. **Do not** run `npm install` after changing the version numbers.
-4. Delete the app build caches to ensure a clean build environment.  
-```bash  
-rm -rf dist .nx/cache .angular  
-```  
-| |  Checkpoint At this point, you should have updated the version numbers in the package.json file of the app where the libraries were copied to. The app should use the same temporary version, such as 999.0.0, for every affected @onecx/\* package. Additionally, you should have deleted the app build caches to ensure a clean build environment. |  
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-
-#### [](#route-2-run-the-app)6\. Run the app
-
-After completing the previous steps, you are now ready to run the app with your local library changes.
-
-To do so, follow the documentation on [running custom applications locally](../../onecx-docs-start/first-app/running%5Fcustom%5Fapps%5Foverview.html).
-
-## [](#related)Related
-
-* [Contribution & Testing](index.html) — the overview and the other verification tiers.
-* [Local-only testing](local-only.html) — verifying a change with the library’s own unit tests and Storybook.
-* [Application-only testing](application-only.html) — testing a change confined to a single OneCX application.
-
-Local-only Testing
-====================
-If a change is confined to a library, verify logic with the library’s unit tests and UI surfaces with Storybook. Library-local verification therefore uses unit tests for logic and Storybook for UI; no shell, no application, and no local OneCX environment are required when those suffice. Verify in the **onecx-portal-ui-libs** repository alone.
-
-If the library change later needs shell or application verification, continue with Integration testing. If the source change is confined to a single OneCX application, use Application-only testing instead.
-
-## [](#running-the-tests)Running the tests
-
-1. Run the unit tests. The repository root exposes an `nx` test target that runs the tests of the affected projects:  
-```bash  
-npm test  
-```
-2. If the change affects how a component looks or behaves, also open the Storybook for the affected library to inspect it manually. Every Angular library exposes a `storybook` `nx` target:  
-```bash  
-nx run <library>:storybook  
-```  
-For example, to open the Storybook of `angular-accelerator`:  
-```bash  
-nx run angular-accelerator:storybook  
-```
-
-## [](#next)When the change needs more than the library’s own tests
-
-If the source change is a library and it has to run inside the OneCX Shell and one or more local applications, continue with the [Integration testing](integration.html) guide. If the source change is confined to a single OneCX application, use the [Application-only testing](application-only.html) guide.
-
-## [](#related)Related
-
-* [Contribution & Testing](index.html) — the overview and the other verification tiers.
-* [Integration testing](integration.html) — building the libraries locally and copying them into the shell and apps.
-* [Application-only testing](application-only.html) — testing a change confined to a single application.
-
-OneCX Tooltip Directive
-====================
-## [](#overview)Overview
-
-The `OcxTooltipDirective` (`ocxTooltip`) from `@onecx/angular-accelerator` extends the Optimus UI tooltip (`@openng/optimus-ui/tooltip`). It shows the tooltip on hover and focus, links the tooltip to its host via `aria-describedby` and closes the tooltip with the `Escape` key. All inputs of the Optimus UI tooltip, e.g. `tooltipPosition` or `tooltipOptions`, can be used as well.
-
-```html
-<button type="button" [ocxTooltip]="'Save the changes'" tooltipPosition="top">Save</button>
-```
-
-## [](#inputs)Inputs
-
-| Name             | Type                               | Default   | Description |                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| ---------------- | ---------------------------------- | --------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ocxTooltip       | string \| TemplateRef<HTMLElement> | undefined | undefined   | Content of the tooltip. If empty, no tooltip is shown.                                                                                                                                                                                                                                                                                                                                                                                        |
-| ocxTooltipCursor | string \| null                     | undefined | 'pointer'   | CSS cursor applied to the host element while a tooltip text is set. Not set or undefined: pointer is applied. Any CSS cursor value, e.g. default or help: that value is applied instead. An empty string falls back to pointer. null: the directive does not set or remove the cursor style, so the host’s own styling applies. When the tooltip text is cleared or the input changes to null, the host’s previous inline cursor is restored. |
-
-## [](#cursor)Cursor
-
-By default, the directive applies `cursor: pointer` to its host as an inline style. A pointer cursor signals that an element is clickable. On elements that do nothing when clicked, e.g. labels or icons, use `ocxTooltipCursor` to apply a fitting cursor instead:
-
-```html
-<!-- Use the default cursor -->
-<span [ocxTooltip]="'Additional information'" ocxTooltipCursor="default">Label</span>
-
-<!-- Keep the cursor defined by the host's own styles -->
-<span class="my-label" [ocxTooltip]="'Additional information'" [ocxTooltipCursor]="null">Label</span>
-```
-
-The data table column header labels with a tooltip use `cursor: default`.
 
 Library: @onecx/angular-integration-interface
 ====================
@@ -22328,9 +22340,9 @@ __Table 13\. User Service properties__
 **User Service** methods:
 
 __Table 14\. User Service methods__
-| Method signature                      | Return type   | Description |
-| ------------------------------------- | ------------- | ----------- |
-| \`hasPermission(permissionKey: string | string\[\])\` | boolean     |
+| Method signature                                   | Return type | Description                                                                               |
+| -------------------------------------------------- | ----------- | ----------------------------------------------------------------------------------------- |
+| hasPermission(permissionKey: string \| string\[\]) | boolean     | Checks if user has specified permission/permissions using PermissionTopic’s latest value. |
 
 ### [](#workspace-service)Workspace Service
 
@@ -23874,52 +23886,6 @@ FilterType enum
 | EQUAL  | Will create a set of unique values for filtering.                        |
 | TRUTHY | Will always have two filter options which result in empty and not empty. |
 
-@onecx/angular-utils/cdk
-====================
-`@onecx/angular-utils/cdk` is a secondary entry point of `@onecx/angular-utils` that provides Angular CDK utilities.
-
-## [](#installation)Installation
-
-`@onecx/angular-utils/cdk` is a secondary entry point and is included in the `@onecx/angular-utils` package:
-
-```sh
-npm i @onecx/angular-utils
-```
-
-## [](#api)API
-
-### [](#onecx-overlay-container)OnecxOverlayContainer
-
-A custom Angular CDK `OverlayContainer` that appends the overlay container element to the OneCX dynamic container instead of the document body.
-
-```typescript
-import { OverlayContainer } from '@angular/cdk/overlay'
-import { OnecxOverlayContainer } from '@onecx/angular-utils/cdk'
-
-@NgModule({
-  providers: [
-    { provide: OverlayContainer, useClass: OnecxOverlayContainer },
-  ]
-})
-export class RemoteModule {}
-```
-
-### [](#onecx-fullscreen-overlay-container)OnecxFullscreenOverlayContainer
-
-A custom Angular CDK overlay container that appends the overlay container element to the OneCX dynamic container instead of the document body.
-
-```typescript
-import { OverlayContainer } from '@angular/cdk/overlay'
-import { OnecxFullscreenOverlayContainer } from '@onecx/angular-utils/cdk'
-
-@NgModule({
-  providers: [
-    { provide: OverlayContainer, useClass: OnecxFullscreenOverlayContainer },
-  ]
-})
-export class RemoteModule {}
-```
-
 undefined
 ====================
 ## [](#sharedLibraryConfig)Shared Library Configuration
@@ -24136,6 +24102,52 @@ For recommended libraries, the function applies the following defaults:
 * `singleton`: `false` — Allows multiple versions to coexist
 * `strictVersion`: `false` — Permits version flexibility
 * `eager`: `false` — Enables lazy loading of shared modules
+
+@onecx/angular-utils/cdk
+====================
+`@onecx/angular-utils/cdk` is a secondary entry point of `@onecx/angular-utils` that provides Angular CDK utilities.
+
+## [](#installation)Installation
+
+`@onecx/angular-utils/cdk` is a secondary entry point and is included in the `@onecx/angular-utils` package:
+
+```sh
+npm i @onecx/angular-utils
+```
+
+## [](#api)API
+
+### [](#onecx-overlay-container)OnecxOverlayContainer
+
+A custom Angular CDK `OverlayContainer` that appends the overlay container element to the OneCX dynamic container instead of the document body.
+
+```typescript
+import { OverlayContainer } from '@angular/cdk/overlay'
+import { OnecxOverlayContainer } from '@onecx/angular-utils/cdk'
+
+@NgModule({
+  providers: [
+    { provide: OverlayContainer, useClass: OnecxOverlayContainer },
+  ]
+})
+export class RemoteModule {}
+```
+
+### [](#onecx-fullscreen-overlay-container)OnecxFullscreenOverlayContainer
+
+A custom Angular CDK overlay container that appends the overlay container element to the OneCX dynamic container instead of the document body.
+
+```typescript
+import { OverlayContainer } from '@angular/cdk/overlay'
+import { OnecxFullscreenOverlayContainer } from '@onecx/angular-utils/cdk'
+
+@NgModule({
+  providers: [
+    { provide: OverlayContainer, useClass: OnecxFullscreenOverlayContainer },
+  ]
+})
+export class RemoteModule {}
+```
 
 Add Webpack Plugin for Angular Material
 ====================
@@ -25303,11 +25315,11 @@ __Table 1\. Input Properties__
 | criteriaTemplate        | \-                    | Removed criteriaTemplate and create and pass search template inside <ocx-search-header> tag               |
 
 __Table 2\. Output Events__
-| SearchCriteriaComponent | SearchHeaderComponent | Notes                                                                         |
-| ----------------------- | --------------------- | ----------------------------------------------------------------------------- |
-| search                  | searched              | Emits on search action. Provides nothing                                      |
-| reset                   | resetted              | Emits on reset action. Provides nothing                                       |
-| advancedViewToggle      | viewModeChanged       | Emits on view mode change action. Provides the new view mode Example: 'basic' |
+| SearchCriteriaComponent | SearchHeaderComponent | Notes                                                                                       |
+| ----------------------- | --------------------- | ------------------------------------------------------------------------------------------- |
+| search                  | searched              | Emits on search action. Provides nothing                                                    |
+| reset                   | resetted              | Emits on reset action. Provides nothing                                                     |
+| advancedViewToggle      | viewModeChanged       | Emits on view mode change action. Provides the new view mode Example: 'basic' \| 'advanced' |
 
 Replace BASE_URL injection token
 ====================
@@ -25366,6 +25378,27 @@ export class Example {
   )
 }
 ```
+
+Update Component Imports Post Migration
+====================
+The following section covers component, service, and directive changes in OneCX v6\. Components have been reorganized across libraries and have to be updated after v6 migration.
+
+## [](#moved-to-libraries)Components Moved to Different Libraries
+
+The imports of the following components, services and directives need to be changed from `@onecx/portal-integration-angular` to `@onecx/angular-accelerator`:
+
+* `DialogMessageContentComponent`, `DialogInlineComponent`, `DialogFooterComponent`, `DialogContentComponent`
+* `GlobalErrorComponent`, `LoadingIndicatorComponent`, `LoadingIndicatorDirective`
+* `BasicDirective`, `RelativeDatePipe`
+* `OcxContentContainerDirective`, `OcxContentDirective`
+* `ExportDataService`, `PortalDialogService`, `ImageLogoUrlUtils`
+* `DialogContentHarness`, `DialogFooterHarness`, `DialogInlineHarness`, `DialogMessageContentHarness`
+* `BreadcrumbService`, `DataTableColumn`, `ColumnType`, `ObjectDetailItem`, `RowListGridData`, `Action`, `DataAction`, `ButtonDialogButtonDetails`
+* `DialogState`,`DialogButtonClicked` ,`DialogCustomButtonsDisabled` ,`DialogPrimaryButtonDisabled` ,`DialogSecondaryButtonDisabled` ,`DialogResult` ,`DialogState` ,`enumToDropdownOptions`
+
+The imports of the following services need to be changed from `@onecx/portal-integration-angular` to `@onecx/angular-integration-interface`:
+
+* `UserService`, `PortalMessageService`
 
 Update Component Imports
 ====================
@@ -25540,27 +25573,6 @@ To include the remote components in the application, deployment configuration an
      ]  
    }  
    ```
-
-Update Component Imports Post Migration
-====================
-The following section covers component, service, and directive changes in OneCX v6\. Components have been reorganized across libraries and have to be updated after v6 migration.
-
-## [](#moved-to-libraries)Components Moved to Different Libraries
-
-The imports of the following components, services and directives need to be changed from `@onecx/portal-integration-angular` to `@onecx/angular-accelerator`:
-
-* `DialogMessageContentComponent`, `DialogInlineComponent`, `DialogFooterComponent`, `DialogContentComponent`
-* `GlobalErrorComponent`, `LoadingIndicatorComponent`, `LoadingIndicatorDirective`
-* `BasicDirective`, `RelativeDatePipe`
-* `OcxContentContainerDirective`, `OcxContentDirective`
-* `ExportDataService`, `PortalDialogService`, `ImageLogoUrlUtils`
-* `DialogContentHarness`, `DialogFooterHarness`, `DialogInlineHarness`, `DialogMessageContentHarness`
-* `BreadcrumbService`, `DataTableColumn`, `ColumnType`, `ObjectDetailItem`, `RowListGridData`, `Action`, `DataAction`, `ButtonDialogButtonDetails`
-* `DialogState`,`DialogButtonClicked` ,`DialogCustomButtonsDisabled` ,`DialogPrimaryButtonDisabled` ,`DialogSecondaryButtonDisabled` ,`DialogResult` ,`DialogState` ,`enumToDropdownOptions`
-
-The imports of the following services need to be changed from `@onecx/portal-integration-angular` to `@onecx/angular-integration-interface`:
-
-* `UserService`, `PortalMessageService`
 
 Update ConfigurationService Usage
 ====================
@@ -26754,6 +26766,24 @@ import { updateStylesForMfeChange } from '@onecx/angular-utils/style'
 * `dataShellStylesAttribute`
 * `dataShellStylesKey`
 
+Leverage Angular Guards
+====================
+In v7, Angular 20–based applications can fully use Angular’s built‑in guards. OneCx supports the following guard types:
+
+* `canActivate`
+* `canDeactivate`
+* `canActivateChild`
+
+When configuring guards in your routes, make sure that you do **not** use deprecated string‑based guards or any non‑function values. These will be **filtered out automatically** and therefore ignored by the routing system.
+
+String guard example (deprecated)
+
+```typescript
+...
+canActivate: ['canActivateName']  // ❌ deprecated string guard
+...
+```
+
 Required Package Updates
 ====================
 If the following packages are used in your project, update them to ensure compatibility with Angular 20:
@@ -26792,24 +26822,6 @@ npm install @ngrx/<package-name>@^20
 npm install @onecx/<package-name>@^7
 ```
 
-Leverage Angular Guards
-====================
-In v7, Angular 20–based applications can fully use Angular’s built‑in guards. OneCx supports the following guard types:
-
-* `canActivate`
-* `canDeactivate`
-* `canActivateChild`
-
-When configuring guards in your routes, make sure that you do **not** use deprecated string‑based guards or any non‑function values. These will be **filtered out automatically** and therefore ignored by the routing system.
-
-String guard example (deprecated)
-
-```typescript
-...
-canActivate: ['canActivateName']  // ❌ deprecated string guard
-...
-```
-
 Updated ObjectDetailItem interface for PageHeaderComponent
 ====================
 In version 7, the `PageHeaderComponent` input `objectDetails` uses an updated `ObjectDetailItem` interface.
@@ -26822,453 +26834,6 @@ The following fields in `ObjectDetailItem` have changed:
 * `actionItemAriaLabelKey` (string) → now of type `TranslationKey`
 
 If your application passes data to `objectDetails`, update these fields accordingly to match the new interface.
-
-Set shareScope values in Helm
-====================
-After migration to Angular 21, add a `shareScope` field per microfrontend spec entry in your Helm values.
-
-## [](#%5Frequired%5Fchange)Required change
-
-Set `shareScope` based on app technology:
-
-```yaml
-shareScope: angular_21  # for Angular MFEs
-shareScope: react_21    # for React MFEs
-```
-
-Add this field in the microfrontend properties for each exposed entry (for example in `helm/values.yaml` under `app.operator.microfrontend.specs.<entry>`).
-
-Example:
-
-```yaml
-app:
-  operator:
-    microfrontend:
-      specs:
-        main:
-          exposedModule: ./OneCXThemeModule
-          shareScope: angular_21
-        theme-data:
-          exposedModule: ./OneCXThemeDataComponent
-          shareScope: angular_21
-        theme-logo:
-          exposedModule: ./OneCXCurrentThemeLogoComponent
-          shareScope: angular_21
-```
-
-| |  A strict and consistent shareScope value allows Angular 21 applications to share Angular 21 package instances across host and remotes. Use exactly the same value across connected apps of the same technology/runtime. |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-
-## [](#module-federation-package-swap)Module Federation Package Swap
-
-In v8, `@angular-architects/module-federation` is replaced by `@module-federation/enhanced` and `@module-federation/runtime-core`. If your application’s `webpack.config.js` (or equivalent) still depends on `@angular-architects/module-federation`, update your module federation configuration to the new packages in addition to setting `shareScope` above; see [Update Webpack Config](../../../onecx-docs-dev/shell-integration/shell-v3-migration.html) for the full configuration walkthrough.
-
-Adjust ngrx utilities usage
-====================
-In OneCX v8, some `@onecx/ngrx-accelerator` utility names changed. If your app still uses the old utility names, TypeScript compilation fails after upgrade.
-
-| |  This adaptation is required only if you changed generated code, added custom ngrx implementation, or if your project is affected by these renamed utilities as a breaking change. |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-
-## [](#%5Frequired%5Frename)Required rename
-
-* `filterForQueryParamsChanged` → `filterOutQueryParamsHaveNotChanged`
-* `filterForOnlyQueryParamsChanged` → `filterOutOnlyQueryParamsChanged`
-
-## [](#%5Fexample)Example
-
-Before
-
-```typescript
-import {
-  filterForQueryParamsChanged,
-  filterForOnlyQueryParamsChanged,
-} from '@onecx/ngrx-accelerator'
-```
-
-After
-
-```typescript
-import {
-  filterOutQueryParamsHaveNotChanged,
-  filterOutOnlyQueryParamsChanged,
-} from '@onecx/ngrx-accelerator'
-```
-
-undefined
-====================
-AI Migration Agent 
-
-**Before You Start**
-
-Make sure you have the Recommended MCP servers configured before running the migration agent. For detailed setup instructions, see the [MCP Server Setup Guide](../../../onecx-docs-dev/ai/mcp%5Fserver%5Fsetup.html) ([published reference](https://onecx.github.io/docs/documentation/current/onecx-docs-dev/ai/mcp%5Fserver%5Fsetup.html)).
-
-**Setup**
-
-1. Clone or pull the latest version of the repository:  
-```bash  
-git clone https://github.com/onecx/onecx-ai-refactoring-agents.git  
-# or if already cloned:  
-cd onecx-ai-refactoring-agents && git pull  
-```
-2. Follow the setup instructions in the repository [README](https://github.com/onecx/onecx-ai-refactoring-agents/blob/main/angular/updates/README.md).
-
-**Usage**
-
-To migrate from Angular 20 to Angular 21, use the following command in your AI assistant:
-
-```bash
-/migrate-21
-```
-
-The migration agent will guide you through the pre-migration and post-migration steps, including PrimeNG updates if applicable.
-
-ESM bundling awareness (prerequisite)
-====================
-In OneCX v8, `@onecx/accelerator` and `@onecx/integration-interface` are published as ES modules.
-
-For standard Angular application builds, this is usually non-breaking. This page helps you quickly detect and fix issues in custom runtime/build setups.
-
-## [](#%5Fwhat%5Fchanged)What changed
-
-* Packages are ESM (`"type": "module"`).
-* CommonJS-only usage patterns (for example `require()` in custom Node scripts) may need adaptation.
-
-## [](#%5Fwhen%5Fto%5Fcheck%5Fthis)When to check this
-
-Check this prerequisite if your project includes custom scripts/tooling such as:
-
-* Node scripts importing OneCX packages directly
-* Custom webpack/rspack wrappers around MF runtime loading
-* Test/dev scripts running outside Angular CLI/Nx standard build flow
-
-## [](#%5Ftypical%5Fissues%5Fyou%5Fmight%5Fface)Typical issues you might face
-
-* `ERR_REQUIRE_ESM`
-* `require is not defined in ES module scope`
-* Module resolution/import errors in custom scripts after dependency update
-
-## [](#%5Fsolutions)Solutions
-
-### [](#%5F1%5Freplace%5Frequire%5Fwith%5Fesm%5Fimports)1) Replace `require()` with ESM imports
-
-Before
-
-```javascript
-const { EventsTopic } = require('@onecx/integration-interface')
-```
-
-After
-
-```typescript
-import { EventsTopic } from '@onecx/integration-interface'
-```
-
-### [](#%5F2%5Fensure%5Fscriptmodule%5Fruntime%5Fsupports%5Fesm)2) Ensure script/module runtime supports ESM
-
-* Use an ESM-capable Node runtime and script configuration.
-* Keep host and remotes on consistent dependency/runtime expectations.
-
-### [](#%5F3%5Fif%5Fno%5Fcustom%5Fruntime%5Fusage%5Fexists)3) If no custom runtime usage exists
-
-No action is needed. Treat this as awareness-only and continue with migration steps.
-
-Migrate OneCX App from Angular 20 to Angular 21
-====================
-## [](#overview)Overview
-
-This guide provides step-by-step instructions for migrating OneCX applications from Angular 20 to Angular 21\. As part of upgrading to Angular 21, you must update your OneCX UI libraries to version 8\. This library update is not a standalone migration but a required part of the Angular version upgrade process, as OneCX v8 libraries provide Angular 21 compatibility and include required breaking changes.
-
-## [](#prerequisites)Prerequisites
-
-Before starting this migration:
-
-* Your OneCX application is currently running on Angular 20
-* You have OneCX UI libraries v7.x installed
-* You have a working development environment
-
-## [](#ai-driven-migration-assistance)AI Driven Migration Assistance
-
-To simplify the migration process, you can use the AI-driven migration assistant. The [OneCX AI Refactoring Agents](https://github.com/onecx/onecx-ai-refactoring-agents) repository provides a dedicated migration agent to automate the OneCX Angular migration process. Below is the migration agent setup, which you can copy and use with your preferred AI tool. These agents have been tested with GitHub Copilot (Claude Sonnet 4.6) in agent mode.
-
-AI Migration Agent 
-
-**Before You Start**
-
-Make sure you have the Recommended MCP servers configured before running the migration agent. For detailed setup instructions, see the [MCP Server Setup Guide](../../../onecx-docs-dev/ai/mcp%5Fserver%5Fsetup.html) ([published reference](https://onecx.github.io/docs/documentation/current/onecx-docs-dev/ai/mcp%5Fserver%5Fsetup.html)).
-
-**Setup**
-
-1. Clone or pull the latest version of the repository:  
-```bash  
-git clone https://github.com/onecx/onecx-ai-refactoring-agents.git  
-# or if already cloned:  
-cd onecx-ai-refactoring-agents && git pull  
-```
-2. Follow the setup instructions in the repository [README](https://github.com/onecx/onecx-ai-refactoring-agents/blob/main/angular/updates/README.md).
-
-**Usage**
-
-To migrate from Angular 20 to Angular 21, use the following command in your AI assistant:
-
-```bash
-/migrate-21
-```
-
-The migration agent will guide you through the pre-migration and post-migration steps, including PrimeNG updates if applicable.
-
-## [](#migration-steps-before-angular-21)Migration Steps before upgrading to Angular 21
-
-To simplify the migration process, it is recommended to complete the following steps before upgrading to Angular 21\. You can click the name of any change to open a detailed migration guide with instructions, code examples, and explanations.
-
-* [Replace deprecated topic publisher classes](replace-topic-publishers.html)
-* [Adjust ngrx utilities usage](adjust-ngrx-utilities.html)
-* [Note: Onecx V8 bundling Changes](esm-bundling.html)
-
-## [](#upgrade-to-angular-21)Upgrade to Angular 21
-
-After completing the pre-migration steps, you can proceed with upgrading your application to Angular 21.
-
-If the project is an NX workspace, follow the instructions in [Upgrade NX Application to Angular 21](update-nx-angular-version-21.html). After completing the NX migration steps, also review the official Angular update guide for any additional steps or considerations: [Angular Update Guide](https://angular.dev/update-guide?v=20.0-21.0&l=1).
-
-If the project is not an NX workspace, follow the official Angular update guide to perform the version upgrade by following this link: [Angular Update Guide](https://angular.dev/update-guide?v=20.0-21.0&l=1).
-
-## [](#migration-steps-after-angular-21)Migration Steps after upgrading to Angular 21
-
-Once the previous steps are completed, **the application should be upgraded to Angular 21 and libs v8 should be installed**. After the version updates are completed, the remaining steps of the migration can be followed.
-
-* [Required Package Updates](update-v8-packages.html)
-* [Set shareScope values in Helm](add-share-scope-angular-21.html)
-* [Move auth implementation imports from @onecx/angular-auth to @onecx/shell-auth](move-auth-to-shell-auth.html)
-* [Update imports to supported public APIs](update-public-api-imports.html)
-* [Optional: Setup Logging with debug-js namespaces](use-debug-logger-namespaces.html)
-* [Update Webpack Config](../../../onecx-docs-dev/shell-integration/shell-v3-migration.html)
-
-Split shell and apps authentication
-====================
-In OneCX libs v8, auth implementation classes were moved out of `@onecx/angular-auth`. If your app imports auth implementation symbols directly from `@onecx/angular-auth`, your build will fail after upgrading to v8.
-
-This split separates shell-specific authentication logic from regular application token-based authentication.
-
-| |  Shell usage: use @onecx/shell-auth (includes Keycloak-specific logic). Regular OneCX Angular app usage: use only @onecx/angular-auth (token-based authentication). You do not need @onecx/shell-auth or keycloak-js unless you use standalone mode. |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-
-## [](#%5Fwhat%5Fchanged)What changed
-
-The following symbols are no longer exported from `@onecx/angular-auth`:
-
-* `AuthServiceWrapper`
-* `provideAuthService`
-* `KeycloakAuthService`
-* `DisabledAuthService`
-* `AuthService`
-
-In v8, `AuthServiceWrapper` and `provideAuthService` are provided by \`@onecx/shell-auth’s public API.
-
-| |  KeycloakAuthService, DisabledAuthService, and the AuthService interface still exist as source files within @onecx/shell-auth, but are **not** re-exported from its public index.ts. They are internal implementation details of AuthServiceWrapper and have no supported import path in v8\. Do not attempt to import them directly; consume shell authentication only through AuthServiceWrapper / provideAuthService. |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-
-## [](#%5Fonecx%5Fangular%5Fapplications)Onecx Angular applications
-
-1. Use `@onecx/angular-auth` for interceptor/token wiring (`AngularAuthModule` / `provideTokenInterceptor`)
-2. Uninstall `keycloak-js` dependency.  
-```bash  
-npm uninstall keycloak-js  
-```
-
-## [](#%5Fonecx%5Fstandalone%5Fapplications%5Fmigration)Onecx Standalone Applications Migration
-
-1. If you use standalone-shell, replace shell auth implementation imports with `@onecx/shell-auth`.
-2. Keep `AngularAuthModule` from `@onecx/angular-auth` for regular application interceptor/token wiring.
-3. Add `@onecx/shell-auth` with keycloak-js dependency only for standalone-shell authentication.
-
-Replace removed topic publisher classes
-====================
-In OneCX libs v8, deprecated publisher wrapper classes were removed from `@onecx/integration-interface` topic APIs.
-
-If your app still uses these classes, TypeScript compilation will fail.
-
-## [](#%5Fremoved%5Fclasses)Removed classes
-
-* `CurrentLocationPublisher`
-* `EventsPublisher`
-* `ParametersPublisher`
-* `ResizedEventsPublisher`
-
-## [](#%5Frequired%5Fmigration)Required migration
-
-Replace publisher wrappers with their corresponding topic classes.
-
-| Removed in v8            | Use instead          |
-| ------------------------ | -------------------- |
-| CurrentLocationPublisher | CurrentLocationTopic |
-| EventsPublisher          | EventsTopic          |
-| ParametersPublisher      | ParametersTopic      |
-| ResizedEventsPublisher   | ResizedEventsTopic   |
-
-### [](#%5Fexample)Example
-
-Before
-
-```typescript
-import { EventsPublisher } from '@onecx/integration-interface'
-
-const eventsPublisher$ = new EventsPublisher()
-eventsPublisher$.publish({ type: 'authentication#logoutButtonClicked' })
-```
-
-After
-
-```typescript
-import { EventsTopic } from '@onecx/integration-interface'
-
-const eventsTopic = new EventsTopic()
-eventsTopic.publish({ type: 'authentication#logoutButtonClicked' })
-```
-
-Upgrade NX Application to Angular 21
-====================
-This guide describes how to upgrade an NX-based OneCX application to Angular 21\. Complete the pre-migration steps from the main migration guide before you continue.
-
-## [](#%5Fupdate%5Fonecxnx%5Fplugin)Update @onecx/nx-plugin
-
-Update `@onecx/nx-plugin` to the version listed in [Required Package Updates](update-v8-packages.html) (`@onecx/nx-plugin` is versioned independently of the `@onecx/*` libs in this repository, so it does not follow the libs `^8.0.0` scheme).
-
-```bash
-npm install @onecx/nx-plugin@^22.1.3
-```
-
-## [](#%5Fupdate%5Fnx%5Fand%5Fangular%5Fpackages)Update NX and Angular packages
-
-Update the Angular and NX packages in your workspace by running:
-
-```bash
-nx migrate latest --interactive
-```
-
-Apply all proposed updates up to Angular 21.
-
-For details on NX / Angular compatibility, refer to the [Angular NX Version Matrix](https://nx.dev/docs/technologies/angular/guides/angular-nx-version-matrix).
-
-For details on `nx migrate`, refer to the official documentation: [NX Migrate Documentation](https://nx.dev/docs/guides/tips-n-tricks/advanced-update).
-
-## [](#%5Fupdate%5Fpackage%5Fversions%5Fin%5Fpackage%5Fjson)Update package versions in `package.json`
-
-1. Update all used `@onecx/*` packages to version `^8.0.0`.  
-Example:  
-```json  
-npm install @onecx/<package-name>@^8  
-```
-2. Update the packages listed here to the specified versions: [Required Package Updates](update-v8-packages.html).
-3. After updating `package.json`, run `npm install` to install the new versions. If you see peer dependency errors, update the affected packages to compatible versions.
-
-| |  If you still see dependency conflicts that reference old versions, reinstall dependencies from scratch: rm -rf node\_modules package-lock.json .angular dist \~/.angular/cache && npm cache clean --force && npm install |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-
-| |  Make sure to migrate the updated packages and resolve any breaking changes. Refer to the official documentation of each package for migration guides and instructions. |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-
-## [](#%5Frun%5Fnx%5Fmigration)Run NX migration
-
-After updating package versions, run:
-
-```bash
-nx migrate --run-migrations
-```
-
-After this step, proceed with the remaining post-migration steps.
-
-## [](#%5Fcleanup%5Fmigration%5Fdependencies)Cleanup Migration Dependencies
-
-After completing all migration steps, remove migration-only dependencies that are no longer required:
-
-```bash
-npm uninstall @onecx/nx-migration-utils @nx/devkit
-```
-
-| |  @onecx/nx-migration-utils is removed entirely in v8 (the package itself is no longer published); this uninstall is mandatory, not optional cleanup. |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-
-Update imports to supported public APIs
-====================
-OneCX v8 contains multiple public API export updates across libraries. To avoid compile errors after upgrading, ensure your imports use package entry points and currently exported symbols.
-
-## [](#%5Fexample)Example
-
-Before
-
-```typescript
-import { AuthServiceWrapper } from '@onecx/angular-auth/src/lib/auth-service-wrapper'
-```
-
-After
-
-```typescript
-import { AuthServiceWrapper } from '@onecx/shell-auth'
-```
-
-Required Package Updates
-====================
-If the following packages are used in your project, update them to ensure compatibility with Angular 21 and OneCX UI libs v8:
-
-| Package                                         | Required Version | Notes                                             |
-| ----------------------------------------------- | ---------------- | ------------------------------------------------- |
-| @onecx/\*                                       | ^8.x.y           | Upgrade all used OneCX UI libraries from v7 to v8 |
-| primeng                                         | ^21.0.0          | Required by @onecx/angular-accelerator            |
-| primeicons                                      | ^7.0.0           | Updated for Angular 21 compatibility              |
-| primeflex                                       | ^4.0.0           | Updated for Angular 21 compatibility              |
-| @primeng/themes                                 | ^21.0.0          | Required with PrimeNG v21                         |
-| @ngrx/\*                                        | ^21.0.0          | Required when using @onecx/ngrx-accelerator       |
-| ngrx-store-localstorage                         | ^21.0.0          | Updated for Angular 21 compatibility              |
-| @ngx-translate/core, @ngx-translate/http-loader | ^17.0.0          | Required by OneCX translation utilities           |
-| @angular-architects/module-federation           | ^21.0.0          | Updated for Angular 21 compatibility              |
-| ngx-build-plus                                  | ^21.0.0          | Angular 21 compatible version                     |
-
-## [](#installation-commands)Installation Commands
-
-Run this command to update the supporting packages:
-
-```bash
-npm install @ngx-translate/core@^17.0.0 \
-  @ngx-translate/http-loader@^17.0.0 \
-  primeng@^21.0.0 \
-  primeicons@^7.1.0 \
-  primeflex@^4.0.0 \
-  ngrx-store-localstorage@^21.0.0 \
-  ngx-build-plus@^21.0.0 \
-  @nx/plugin@^22.1.3 \
-  @onecx/nx-plugin@^22.1.3
-
-npm install @ngrx/<package-name>@^21
-
-npm install @onecx/<package-name>@^8
-```
-
-Optional debugging preference: debug-js namespaces
-====================
-In v8, OneCX libraries `console.log` usage was removed in favor of namespace-based debug logging.OneCX libraries use [debug](https://www.npmjs.com/package/debug) (aka **debug-js**) for runtime logging.
-
-This is not a breaking change for consumers.
-
-## [](#%5Fenable%5Flogging)Enable Logging
-
-Use this only as a debugging preference when troubleshooting.
-
-For troubleshooting, enable logs via browser local storage:
-
-```js
-localStorage.debug = '@onecx*'
-location.reload()
-```
-
-You can narrow logging to specific libraries, for example:
-
-```js
-localStorage.debug = '@onecx/angular-auth*'
-location.reload()
-```
-
-See also [Browser Logging](../../browser-logging.html) for more details on how to use debug-js namespaces for troubleshooting and debugging purposes.
 
 Set shareScope values in Helm
 ====================
@@ -27789,6 +27354,453 @@ The function signatures are unchanged. For usage details, see [@onecx/build-util
 
 | |  In v9, the shared library recommendations treat @openng/optimus-ui packages as shared libraries instead of primeng packages. No change in the configuration is needed for this. |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+
+Set shareScope values in Helm
+====================
+After migration to Angular 21, add a `shareScope` field per microfrontend spec entry in your Helm values.
+
+## [](#%5Frequired%5Fchange)Required change
+
+Set `shareScope` based on app technology:
+
+```yaml
+shareScope: angular_21  # for Angular MFEs
+shareScope: react_21    # for React MFEs
+```
+
+Add this field in the microfrontend properties for each exposed entry (for example in `helm/values.yaml` under `app.operator.microfrontend.specs.<entry>`).
+
+Example:
+
+```yaml
+app:
+  operator:
+    microfrontend:
+      specs:
+        main:
+          exposedModule: ./OneCXThemeModule
+          shareScope: angular_21
+        theme-data:
+          exposedModule: ./OneCXThemeDataComponent
+          shareScope: angular_21
+        theme-logo:
+          exposedModule: ./OneCXCurrentThemeLogoComponent
+          shareScope: angular_21
+```
+
+| |  A strict and consistent shareScope value allows Angular 21 applications to share Angular 21 package instances across host and remotes. Use exactly the same value across connected apps of the same technology/runtime. |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+
+## [](#module-federation-package-swap)Module Federation Package Swap
+
+In v8, `@angular-architects/module-federation` is replaced by `@module-federation/enhanced` and `@module-federation/runtime-core`. If your application’s `webpack.config.js` (or equivalent) still depends on `@angular-architects/module-federation`, update your module federation configuration to the new packages in addition to setting `shareScope` above; see [Update Webpack Config](../../../onecx-docs-dev/shell-integration/shell-v3-migration.html) for the full configuration walkthrough.
+
+Adjust ngrx utilities usage
+====================
+In OneCX v8, some `@onecx/ngrx-accelerator` utility names changed. If your app still uses the old utility names, TypeScript compilation fails after upgrade.
+
+| |  This adaptation is required only if you changed generated code, added custom ngrx implementation, or if your project is affected by these renamed utilities as a breaking change. |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+
+## [](#%5Frequired%5Frename)Required rename
+
+* `filterForQueryParamsChanged` → `filterOutQueryParamsHaveNotChanged`
+* `filterForOnlyQueryParamsChanged` → `filterOutOnlyQueryParamsChanged`
+
+## [](#%5Fexample)Example
+
+Before
+
+```typescript
+import {
+  filterForQueryParamsChanged,
+  filterForOnlyQueryParamsChanged,
+} from '@onecx/ngrx-accelerator'
+```
+
+After
+
+```typescript
+import {
+  filterOutQueryParamsHaveNotChanged,
+  filterOutOnlyQueryParamsChanged,
+} from '@onecx/ngrx-accelerator'
+```
+
+undefined
+====================
+AI Migration Agent 
+
+**Before You Start**
+
+Make sure you have the Recommended MCP servers configured before running the migration agent. For detailed setup instructions, see the [MCP Server Setup Guide](../../../onecx-docs-dev/ai/mcp%5Fserver%5Fsetup.html) ([published reference](https://onecx.github.io/docs/documentation/current/onecx-docs-dev/ai/mcp%5Fserver%5Fsetup.html)).
+
+**Setup**
+
+1. Clone or pull the latest version of the repository:  
+```bash  
+git clone https://github.com/onecx/onecx-ai-refactoring-agents.git  
+# or if already cloned:  
+cd onecx-ai-refactoring-agents && git pull  
+```
+2. Follow the setup instructions in the repository [README](https://github.com/onecx/onecx-ai-refactoring-agents/blob/main/angular/updates/README.md).
+
+**Usage**
+
+To migrate from Angular 20 to Angular 21, use the following command in your AI assistant:
+
+```bash
+/migrate-21
+```
+
+The migration agent will guide you through the pre-migration and post-migration steps, including PrimeNG updates if applicable.
+
+ESM bundling awareness (prerequisite)
+====================
+In OneCX v8, `@onecx/accelerator` and `@onecx/integration-interface` are published as ES modules.
+
+For standard Angular application builds, this is usually non-breaking. This page helps you quickly detect and fix issues in custom runtime/build setups.
+
+## [](#%5Fwhat%5Fchanged)What changed
+
+* Packages are ESM (`"type": "module"`).
+* CommonJS-only usage patterns (for example `require()` in custom Node scripts) may need adaptation.
+
+## [](#%5Fwhen%5Fto%5Fcheck%5Fthis)When to check this
+
+Check this prerequisite if your project includes custom scripts/tooling such as:
+
+* Node scripts importing OneCX packages directly
+* Custom webpack/rspack wrappers around MF runtime loading
+* Test/dev scripts running outside Angular CLI/Nx standard build flow
+
+## [](#%5Ftypical%5Fissues%5Fyou%5Fmight%5Fface)Typical issues you might face
+
+* `ERR_REQUIRE_ESM`
+* `require is not defined in ES module scope`
+* Module resolution/import errors in custom scripts after dependency update
+
+## [](#%5Fsolutions)Solutions
+
+### [](#%5F1%5Freplace%5Frequire%5Fwith%5Fesm%5Fimports)1) Replace `require()` with ESM imports
+
+Before
+
+```javascript
+const { EventsTopic } = require('@onecx/integration-interface')
+```
+
+After
+
+```typescript
+import { EventsTopic } from '@onecx/integration-interface'
+```
+
+### [](#%5F2%5Fensure%5Fscriptmodule%5Fruntime%5Fsupports%5Fesm)2) Ensure script/module runtime supports ESM
+
+* Use an ESM-capable Node runtime and script configuration.
+* Keep host and remotes on consistent dependency/runtime expectations.
+
+### [](#%5F3%5Fif%5Fno%5Fcustom%5Fruntime%5Fusage%5Fexists)3) If no custom runtime usage exists
+
+No action is needed. Treat this as awareness-only and continue with migration steps.
+
+Migrate OneCX App from Angular 20 to Angular 21
+====================
+## [](#overview)Overview
+
+This guide provides step-by-step instructions for migrating OneCX applications from Angular 20 to Angular 21\. As part of upgrading to Angular 21, you must update your OneCX UI libraries to version 8\. This library update is not a standalone migration but a required part of the Angular version upgrade process, as OneCX v8 libraries provide Angular 21 compatibility and include required breaking changes.
+
+## [](#prerequisites)Prerequisites
+
+Before starting this migration:
+
+* Your OneCX application is currently running on Angular 20
+* You have OneCX UI libraries v7.x installed
+* You have a working development environment
+
+## [](#ai-driven-migration-assistance)AI Driven Migration Assistance
+
+To simplify the migration process, you can use the AI-driven migration assistant. The [OneCX AI Refactoring Agents](https://github.com/onecx/onecx-ai-refactoring-agents) repository provides a dedicated migration agent to automate the OneCX Angular migration process. Below is the migration agent setup, which you can copy and use with your preferred AI tool. These agents have been tested with GitHub Copilot (Claude Sonnet 4.6) in agent mode.
+
+AI Migration Agent 
+
+**Before You Start**
+
+Make sure you have the Recommended MCP servers configured before running the migration agent. For detailed setup instructions, see the [MCP Server Setup Guide](../../../onecx-docs-dev/ai/mcp%5Fserver%5Fsetup.html) ([published reference](https://onecx.github.io/docs/documentation/current/onecx-docs-dev/ai/mcp%5Fserver%5Fsetup.html)).
+
+**Setup**
+
+1. Clone or pull the latest version of the repository:  
+```bash  
+git clone https://github.com/onecx/onecx-ai-refactoring-agents.git  
+# or if already cloned:  
+cd onecx-ai-refactoring-agents && git pull  
+```
+2. Follow the setup instructions in the repository [README](https://github.com/onecx/onecx-ai-refactoring-agents/blob/main/angular/updates/README.md).
+
+**Usage**
+
+To migrate from Angular 20 to Angular 21, use the following command in your AI assistant:
+
+```bash
+/migrate-21
+```
+
+The migration agent will guide you through the pre-migration and post-migration steps, including PrimeNG updates if applicable.
+
+## [](#migration-steps-before-angular-21)Migration Steps before upgrading to Angular 21
+
+To simplify the migration process, it is recommended to complete the following steps before upgrading to Angular 21\. You can click the name of any change to open a detailed migration guide with instructions, code examples, and explanations.
+
+* [Replace deprecated topic publisher classes](replace-topic-publishers.html)
+* [Adjust ngrx utilities usage](adjust-ngrx-utilities.html)
+* [Note: Onecx V8 bundling Changes](esm-bundling.html)
+
+## [](#upgrade-to-angular-21)Upgrade to Angular 21
+
+After completing the pre-migration steps, you can proceed with upgrading your application to Angular 21.
+
+If the project is an NX workspace, follow the instructions in [Upgrade NX Application to Angular 21](update-nx-angular-version-21.html). After completing the NX migration steps, also review the official Angular update guide for any additional steps or considerations: [Angular Update Guide](https://angular.dev/update-guide?v=20.0-21.0&l=1).
+
+If the project is not an NX workspace, follow the official Angular update guide to perform the version upgrade by following this link: [Angular Update Guide](https://angular.dev/update-guide?v=20.0-21.0&l=1).
+
+## [](#migration-steps-after-angular-21)Migration Steps after upgrading to Angular 21
+
+Once the previous steps are completed, **the application should be upgraded to Angular 21 and libs v8 should be installed**. After the version updates are completed, the remaining steps of the migration can be followed.
+
+* [Required Package Updates](update-v8-packages.html)
+* [Set shareScope values in Helm](add-share-scope-angular-21.html)
+* [Move auth implementation imports from @onecx/angular-auth to @onecx/shell-auth](move-auth-to-shell-auth.html)
+* [Update imports to supported public APIs](update-public-api-imports.html)
+* [Optional: Setup Logging with debug-js namespaces](use-debug-logger-namespaces.html)
+* [Update Webpack Config](../../../onecx-docs-dev/shell-integration/shell-v3-migration.html)
+
+Split shell and apps authentication
+====================
+In OneCX libs v8, auth implementation classes were moved out of `@onecx/angular-auth`. If your app imports auth implementation symbols directly from `@onecx/angular-auth`, your build will fail after upgrading to v8.
+
+This split separates shell-specific authentication logic from regular application token-based authentication.
+
+| |  Shell usage: use @onecx/shell-auth (includes Keycloak-specific logic). Regular OneCX Angular app usage: use only @onecx/angular-auth (token-based authentication). You do not need @onecx/shell-auth or keycloak-js unless you use standalone mode. |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+
+## [](#%5Fwhat%5Fchanged)What changed
+
+The following symbols are no longer exported from `@onecx/angular-auth`:
+
+* `AuthServiceWrapper`
+* `provideAuthService`
+* `KeycloakAuthService`
+* `DisabledAuthService`
+* `AuthService`
+
+In v8, `AuthServiceWrapper` and `provideAuthService` are provided by \`@onecx/shell-auth’s public API.
+
+| |  KeycloakAuthService, DisabledAuthService, and the AuthService interface still exist as source files within @onecx/shell-auth, but are **not** re-exported from its public index.ts. They are internal implementation details of AuthServiceWrapper and have no supported import path in v8\. Do not attempt to import them directly; consume shell authentication only through AuthServiceWrapper / provideAuthService. |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+
+## [](#%5Fonecx%5Fangular%5Fapplications)Onecx Angular applications
+
+1. Use `@onecx/angular-auth` for interceptor/token wiring (`AngularAuthModule` / `provideTokenInterceptor`)
+2. Uninstall `keycloak-js` dependency.  
+```bash  
+npm uninstall keycloak-js  
+```
+
+## [](#%5Fonecx%5Fstandalone%5Fapplications%5Fmigration)Onecx Standalone Applications Migration
+
+1. If you use standalone-shell, replace shell auth implementation imports with `@onecx/shell-auth`.
+2. Keep `AngularAuthModule` from `@onecx/angular-auth` for regular application interceptor/token wiring.
+3. Add `@onecx/shell-auth` with keycloak-js dependency only for standalone-shell authentication.
+
+Replace removed topic publisher classes
+====================
+In OneCX libs v8, deprecated publisher wrapper classes were removed from `@onecx/integration-interface` topic APIs.
+
+If your app still uses these classes, TypeScript compilation will fail.
+
+## [](#%5Fremoved%5Fclasses)Removed classes
+
+* `CurrentLocationPublisher`
+* `EventsPublisher`
+* `ParametersPublisher`
+* `ResizedEventsPublisher`
+
+## [](#%5Frequired%5Fmigration)Required migration
+
+Replace publisher wrappers with their corresponding topic classes.
+
+| Removed in v8            | Use instead          |
+| ------------------------ | -------------------- |
+| CurrentLocationPublisher | CurrentLocationTopic |
+| EventsPublisher          | EventsTopic          |
+| ParametersPublisher      | ParametersTopic      |
+| ResizedEventsPublisher   | ResizedEventsTopic   |
+
+### [](#%5Fexample)Example
+
+Before
+
+```typescript
+import { EventsPublisher } from '@onecx/integration-interface'
+
+const eventsPublisher$ = new EventsPublisher()
+eventsPublisher$.publish({ type: 'authentication#logoutButtonClicked' })
+```
+
+After
+
+```typescript
+import { EventsTopic } from '@onecx/integration-interface'
+
+const eventsTopic = new EventsTopic()
+eventsTopic.publish({ type: 'authentication#logoutButtonClicked' })
+```
+
+Upgrade NX Application to Angular 21
+====================
+This guide describes how to upgrade an NX-based OneCX application to Angular 21\. Complete the pre-migration steps from the main migration guide before you continue.
+
+## [](#%5Fupdate%5Fonecxnx%5Fplugin)Update @onecx/nx-plugin
+
+Update `@onecx/nx-plugin` to the version listed in [Required Package Updates](update-v8-packages.html) (`@onecx/nx-plugin` is versioned independently of the `@onecx/*` libs in this repository, so it does not follow the libs `^8.0.0` scheme).
+
+```bash
+npm install @onecx/nx-plugin@^22.1.3
+```
+
+## [](#%5Fupdate%5Fnx%5Fand%5Fangular%5Fpackages)Update NX and Angular packages
+
+Update the Angular and NX packages in your workspace by running:
+
+```bash
+nx migrate latest --interactive
+```
+
+Apply all proposed updates up to Angular 21.
+
+For details on NX / Angular compatibility, refer to the [Angular NX Version Matrix](https://nx.dev/docs/technologies/angular/guides/angular-nx-version-matrix).
+
+For details on `nx migrate`, refer to the official documentation: [NX Migrate Documentation](https://nx.dev/docs/guides/tips-n-tricks/advanced-update).
+
+## [](#%5Fupdate%5Fpackage%5Fversions%5Fin%5Fpackage%5Fjson)Update package versions in `package.json`
+
+1. Update all used `@onecx/*` packages to version `^8.0.0`.  
+Example:  
+```json  
+npm install @onecx/<package-name>@^8  
+```
+2. Update the packages listed here to the specified versions: [Required Package Updates](update-v8-packages.html).
+3. After updating `package.json`, run `npm install` to install the new versions. If you see peer dependency errors, update the affected packages to compatible versions.
+
+| |  If you still see dependency conflicts that reference old versions, reinstall dependencies from scratch: rm -rf node\_modules package-lock.json .angular dist \~/.angular/cache && npm cache clean --force && npm install |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+
+| |  Make sure to migrate the updated packages and resolve any breaking changes. Refer to the official documentation of each package for migration guides and instructions. |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+
+## [](#%5Frun%5Fnx%5Fmigration)Run NX migration
+
+After updating package versions, run:
+
+```bash
+nx migrate --run-migrations
+```
+
+After this step, proceed with the remaining post-migration steps.
+
+## [](#%5Fcleanup%5Fmigration%5Fdependencies)Cleanup Migration Dependencies
+
+After completing all migration steps, remove migration-only dependencies that are no longer required:
+
+```bash
+npm uninstall @onecx/nx-migration-utils @nx/devkit
+```
+
+| |  @onecx/nx-migration-utils is removed entirely in v8 (the package itself is no longer published); this uninstall is mandatory, not optional cleanup. |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+
+Update imports to supported public APIs
+====================
+OneCX v8 contains multiple public API export updates across libraries. To avoid compile errors after upgrading, ensure your imports use package entry points and currently exported symbols.
+
+## [](#%5Fexample)Example
+
+Before
+
+```typescript
+import { AuthServiceWrapper } from '@onecx/angular-auth/src/lib/auth-service-wrapper'
+```
+
+After
+
+```typescript
+import { AuthServiceWrapper } from '@onecx/shell-auth'
+```
+
+Required Package Updates
+====================
+If the following packages are used in your project, update them to ensure compatibility with Angular 21 and OneCX UI libs v8:
+
+| Package                                         | Required Version | Notes                                             |
+| ----------------------------------------------- | ---------------- | ------------------------------------------------- |
+| @onecx/\*                                       | ^8.x.y           | Upgrade all used OneCX UI libraries from v7 to v8 |
+| primeng                                         | ^21.0.0          | Required by @onecx/angular-accelerator            |
+| primeicons                                      | ^7.0.0           | Updated for Angular 21 compatibility              |
+| primeflex                                       | ^4.0.0           | Updated for Angular 21 compatibility              |
+| @primeng/themes                                 | ^21.0.0          | Required with PrimeNG v21                         |
+| @ngrx/\*                                        | ^21.0.0          | Required when using @onecx/ngrx-accelerator       |
+| ngrx-store-localstorage                         | ^21.0.0          | Updated for Angular 21 compatibility              |
+| @ngx-translate/core, @ngx-translate/http-loader | ^17.0.0          | Required by OneCX translation utilities           |
+| @angular-architects/module-federation           | ^21.0.0          | Updated for Angular 21 compatibility              |
+| ngx-build-plus                                  | ^21.0.0          | Angular 21 compatible version                     |
+
+## [](#installation-commands)Installation Commands
+
+Run this command to update the supporting packages:
+
+```bash
+npm install @ngx-translate/core@^17.0.0 \
+  @ngx-translate/http-loader@^17.0.0 \
+  primeng@^21.0.0 \
+  primeicons@^7.1.0 \
+  primeflex@^4.0.0 \
+  ngrx-store-localstorage@^21.0.0 \
+  ngx-build-plus@^21.0.0 \
+  @nx/plugin@^22.1.3 \
+  @onecx/nx-plugin@^22.1.3
+
+npm install @ngrx/<package-name>@^21
+
+npm install @onecx/<package-name>@^8
+```
+
+Optional debugging preference: debug-js namespaces
+====================
+In v8, OneCX libraries `console.log` usage was removed in favor of namespace-based debug logging.OneCX libraries use [debug](https://www.npmjs.com/package/debug) (aka **debug-js**) for runtime logging.
+
+This is not a breaking change for consumers.
+
+## [](#%5Fenable%5Flogging)Enable Logging
+
+Use this only as a debugging preference when troubleshooting.
+
+For troubleshooting, enable logs via browser local storage:
+
+```js
+localStorage.debug = '@onecx*'
+location.reload()
+```
+
+You can narrow logging to specific libraries, for example:
+
+```js
+localStorage.debug = '@onecx/angular-auth*'
+location.reload()
+```
+
+See also [Browser Logging](../../browser-logging.html) for more details on how to use debug-js namespaces for troubleshooting and debugging purposes.
 
 Create an Entity Schema
 ====================
@@ -38929,6 +38941,10 @@ app:
 
 undefined
 ====================
+
+
+undefined
+====================
 [Link to Docker registry](https://github.com/onecx/onecx-shell-bff/pkgs/container/onecx-shell-bff)
 
 ## [](#%5Fdefault%5Fproperties)Default properties
@@ -39116,10 +39132,6 @@ undefined
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ------- |
 | [onecx.shell.permissions.cache-enabled](#onecx-shell-bff%5Fonecx-shell-permissions-cache-enabled) Enable or disable caching Environment variable: ONECX\_SHELL\_PERMISSIONS\_CACHE\_ENABLED    | boolean | true    |
 | [onecx.shell.permissions.key-separator](#onecx-shell-bff%5Fonecx-shell-permissions-key-separator) select default key separator Environment variable: ONECX\_SHELL\_PERMISSIONS\_KEY\_SEPARATOR | string  | #       |
-
-undefined
-====================
-
 
 undefined
 ====================
@@ -41508,6 +41520,10 @@ app:
 
 undefined
 ====================
+
+
+undefined
+====================
 [Link to Docker registry](https://github.com/onecx/onecx-theme-bff/pkgs/container/onecx-theme-bff)
 
 ## [](#%5Fdefault%5Fproperties)Default properties
@@ -41645,10 +41661,6 @@ undefined
 | quarkus-arc                            | [Link](https://quarkus.io/guides/cdi-reference)                                                    | [Link](https://github.com/quarkusio/quarkusio.github.io/blob/develop/%5Fgenerated-doc/latest/config/quarkus-arc.adoc)                            | 3.40.1.1   |
 | quarkus-container-image-docker         | [Link](https://quarkus.io/guides/container-image)                                                  | [Link](https://github.com/quarkusio/quarkusio.github.io/blob/develop/%5Fgenerated-doc/latest/config/quarkus-container-image-docker.adoc)         | 3.40.1.1   |
 | tkit-quarkus-oidc-health               | 6.2.0                                                                                              |                                                                                                                                                  |            |
-
-undefined
-====================
-
 
 undefined
 ====================

@@ -152,5 +152,5 @@ Generates a feature entry page and registers feature-level routing.
 A data-driven search page with criteria, results table, header actions and API integration.
 * [Create a Detail Component (React)](angular/create-details.html)  
 Generates details page, hook/store, and related UI components for a resource.
-* [Create a React Page](#angular/create-page.adoc)  
+* [Create a React Page](react/create-page.html)  
 A minimal, ready-to-use page with header and content area.

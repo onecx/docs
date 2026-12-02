@@ -1,7 +1,7 @@
 # Configure Detail Tests (React)
 
-| |  This section covers the React implementation. For Angular, see [Configure Detail Tests (Angular)](#../../generator/details/detail-tests.adoc). |
-| ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| |  This section covers the React implementation. For Angular, see [Configure Detail Tests (Angular)](../../angular/details/detail-tests.html). |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- |
 
 ## [](#action-d11)ACTION D11
 

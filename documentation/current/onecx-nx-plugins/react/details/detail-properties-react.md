@@ -2,8 +2,8 @@
 
 After generating the base of the detail component, you can configure the detail view to display and manage the details of the specified resource/entity. By default, the generator creates data structures used in GET request to fetch the details of the resource/entity and display them in the detail view.
 
-| |  This section covers the React implementation. For Angular, see [Configure Detail View (Angular)](#../../generator/details/detail-properties.adoc). |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| |  This section covers the React implementation. For Angular, see [Configure Detail View (Angular)](../../angular/details/detail-properties.html). |
+| -------------------------------------------------------------------------------------------------------------------------------------------------- |
 
 ## [](#action-d1)ACTION D1
 

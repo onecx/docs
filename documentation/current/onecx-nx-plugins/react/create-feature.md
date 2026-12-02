@@ -8,8 +8,8 @@ It is designed to promote code reusability, maintainability, and separation of c
 | |  The Feature Module created with the OneCX App Generator is only the base of a functional module.You will need to further develop and customize the module to meet your specific requirements and business logic. |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 
-| |  This page documents the React feature generator.For Angular, see [Create a Feature Module](#../generator/create-feature.adoc). |
-| --------------------------------------------------------------------------------------------------------------------------------- |
+| |  This page documents the React feature generator.For Angular, see [Create a Feature Module](../angular/create-feature.html). |
+| ------------------------------------------------------------------------------------------------------------------------------ |
 
 ## [](#generate-a-feature-module)Generate a Feature Module
 

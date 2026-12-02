@@ -10,8 +10,8 @@ Search Page and Entity/Resource
 The Search Page is a specific type of page that provides a user interface for searching and displaying results based on a certain entity or resource.  
 The entity or resource represents the data model that the search page interacts with. Therefore, the resource is the base parameter for the generation of a React search page.
 
-| |  This page describes the **React** search generator (react-search). For the Angular variant, see [Create a Search Component](#../generator/create-search.adoc). |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| |  This page describes the **React** search generator (react-search). For the Angular variant, see [Create a Search Component](../angular/create-search.html). |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 
 ## [](#generate-a-react-search-page)Generate a React Search Page
 
@@ -41,7 +41,7 @@ If you answer **Yes**, you can specify a name for the resource/entity and the AP
 
 The generator creates a new search page within the specified feature and sets up the necessary structure and configurations.
 
-![react generated feature book search book yes](react_generated_feature_book_search_book_yes.png) 
+![generated feature book search book yes](../_images/generated_feature_book_search_book_yes.png) 
 
 Figure 1\. Example: React search page for books - answering "Yes" to customize naming
 
@@ -90,11 +90,11 @@ The generator also registers the page in the feature barrel `src/pages/<feature>
 
 The next steps involve adapting the search page to your specific requirements. All parts that need to be adapted after the generation are described in the following sections.
 
-1. [Configure Search Criteria](#./react/search/search-criteria.adoc)
-2. [Configure Search Results](#./react/search/search-results.adoc)
-3. [Configure Search Add-ons](#./react/search/search-add-ons.adoc)
-4. [Configure Search Tests](#./react/search/search-tests.adoc)
-5. [Map the API and Prepare Mock Data](#./react/search/mock-api.adoc)
+1. [Configure Search Criteria](search/search-criteria.html)
+2. [Configure Search Results](search/search-results.html)
+3. [Configure Search Add-ons](search/search-add-ons.html)
+4. [Configure Search Tests](search/search-tests.html)
+5. [Map the API and Prepare Mock Data](search/mock-api.html)
 
 All places that need to be adapted are marked with an action box like this one
 
@@ -120,7 +120,7 @@ nx generate @onecx/react-generator:react-search book
 
 This command generates a new search page **book-search** within the **book** feature with the necessary structure and configurations. The generator presets the API class name to **BookApi** used by the generated search hook. This should correspond to the created schema in the OpenAPI file.
 
-![react generated feature book search](react_generated_feature_book_search.png) 
+![generated feature book search](../_images/generated_feature_book_search.png) 
 
 Figure 2\. Excerpt of generated files and directories
 
@@ -132,14 +132,14 @@ You can further configure the search criteria, search results, header actions an
 ### [](#start-backend-service)Start Backend Service
 
 To have the search page working, you need a backend service running that provides the necessary API endpoints for the search functionality.  
-In case you don’t have a real backend service available, you can prepare mock data and use it with the generated search page, see [Map the API and Prepare Mock Data](#./react/search/mock-api.adoc).
+In case you don’t have a real backend service available, you can prepare mock data and use it with the generated search page, see [Map the API and Prepare Mock Data](search/mock-api.html).
 
 ### [](#preview)Preview
 
-![react generated book search component org](react_generated_book_search_component_org.png) 
+![generated book search component org](../_images/generated_book_search_component_org.png) 
 
 Figure 3\. Search UI after integration into the application
 
-![react generated book search component books](react_generated_book_search_component_books.png) 
+![generated book search component books](../_images/generated_book_search_component_books.png) 
 
 Figure 4\. Search UI with adapted search and example data

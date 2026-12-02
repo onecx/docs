@@ -211,7 +211,7 @@ node bookstore-mock-server.js
 
 The server starts and listens for incoming requests on port 3000.
 
-![react mock server running](react_mock_server_running.png) 
+![mock server running](../../_images/mock_server_running.png) 
 
 Figure 1\. Example output when the server is running and a request is made to the search endpoint
 

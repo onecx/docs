@@ -1,7 +1,7 @@
 # Create a Detail Page (React)
 
-| |  This page documents the React detail generator.For Angular, see [Create a Detail Component](#../generator/create-details.adoc). |
-| ---------------------------------------------------------------------------------------------------------------------------------- |
+| |  This page documents the React detail generator.For Angular, see [Create a Detail Component](../angular/create-details.html). |
+| ------------------------------------------------------------------------------------------------------------------------------- |
 
 ## [](#generate-a-detail-component)Generate a Detail Component
 
@@ -50,8 +50,8 @@ Default route path with ID parameter for the detail page, see routing configurat
 
 The next steps involve adapting the detail page to your specific requirements and integrating it into other parts of the application. All parts that need to be adapted after the generation are described in the following sections.
 
-* [Configure Detail Properties (React)](#./react/details/detail-properties-react.adoc)
-* [Configure Detail Tests (React)](#./react/details/detail-tests-react.adoc)
+* [Configure Detail Properties (React)](details/detail-properties-react.html)
+* [Configure Detail Tests (React)](details/detail-tests-react.html)
 
 All places that need to be adapted are marked with an action box like this one
 
