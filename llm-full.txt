@@ -1400,6 +1400,290 @@ We recommend exploring the following resources to deepen your understanding of O
 * The [OneCX Local Environment](../onecx-local-env/index.html) provides comprehensive instructions on setting up and using the local development environment, including how to run, debug, and test OneCX applications and services.
 * The [OneCX App Generator](../onecx-nx-plugins/index.html) is a powerful tool to scaffold new OneCX applications and services quickly. It helps you to create the necessary project structure, configuration files, and boilerplate code for your microfrontends and microservices, following OneCX best practices.
 
+OneCX API Guidelines
+====================
+## [](#introduction)Introduction
+
+This document defines the standards and best practices for designing REST APIs using OpenAPI specifications. It ensures consistency, maintainability, and clarity across all OneCX applications. However, they may not cover every possible use case or technical scenario.
+
+## [](#general-principles)General Principles
+
+* Follow an API-first approach: design OpenAPI spec before implementation.
+* Use consistent naming and DTO patterns.
+* Prefer plural nouns for resource names.
+* Use standard HTTP methods: GET, POST, PUT, PATCH, DELETE.
+* Define your objects in the schemas tab and use references to them in your endpoint definitions.
+* Avoid code duplication, if possible reuse objects.
+* Avoid the use of quotation marks for tags, descriptions etc. if not really needed.
+
+## [](#api-versioning)API Versioning
+
+* Use versioning in the URL path: `/v1`, `/v2`, etc.
+* For internal APIs use `/internal/`.
+* Make sure to include the version into the name of your OpenAPI file e.g. `hello-world-v1.yaml`.
+* Use the `version` tag at the top of your OpenAPI file to set the version.
+
+## [](#resource-naming)Resource Naming
+
+* Use **plural** form of entity names: `/themes`, `/users`.
+* Use up to 2 path parameters. If more are needed, use the request body.
+
+## [](#mandatory-schema-fields)Mandatory Schema Fields
+
+### [](#general)General
+
+| title       | {applicationName} {external \| internal} service {version}Example: onecx-help external service V1 |
+| ----------- | ------------------------------------------------------------------------------------------------- |
+| description | Short description of the purpose of this API and which entities are targeted.                     |
+| version     | Version of the OpenAPI fileExample: 1.0.0                                                         |
+| servers     | {url}:{port} of the application                                                                   |
+| tags        | List all used tags like this \- name: {tagName}   description: short description of the purpose   |
+| paths       | Endpoint definitions                                                                              |
+| schemas     | Object definitions                                                                                |
+
+Example using mandatory schema fields 
+
+```yml
+openapi: 3.0.3
+info:
+  title: onecx-hello-world external service V1
+  description: This API provides endpoints for managing Hello World.
+  version: 1.0.0
+servers:
+  - url: "http://onecx-hello-world:8080"
+tags:
+  - name: helloV1
+    description: Managing Hello
+  - name: worldV1
+    description: Managing World
+```
+
+### [](#endpoints)Endpoints
+
+| tags        | Use camel case for all tags like {tagName}                             |
+| ----------- | ---------------------------------------------------------------------- |
+| description | Description of the purpose of this endpoint.                           |
+| operationId | Name of the generated Java method.                                     |
+| requestBody | Definition of the required object and content-type. Not needed for GET |
+| responses   | Possible response-codes including description and object definitions.  |
+
+For response description please use the following pattern: `{Resource} {operation} {status}`
+
+Examples
+
+Theme created successfully.  
+Theme not found.
+
+## [](#dto-naming-convention)DTO Naming Convention
+
+| |  Use the following conventions for the naming of responses and request bodies for **all** HTTP Methods. |
+| --------------------------------------------------------------------------------------------------------- |
+
+```yml
+<Get|Create|Update|Patch|Search><ResourceName><Request|Response>
+```
+
+Examples
+
+CreateThemeRequest  
+GetUserResponse
+
+| |  Do not include the suffix DTO in your object names. This should and will be added by the generator. If you plan to just return a sub-set of a resource, e.g. as result of an /search endpoint, name your object with the suffix Abstract. Like this for example: ThemeAbstract. |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+
+## [](#http-methods)HTTP Methods
+
+### [](#get)GET
+
+```yml
+GET /{apiVersion}/{resources}/{id}
+```
+
+* No request body.
+* Returns `200 OK` with list or single resource.
+* Returns `404 NOT FOUND` if entity does not exist.
+* Include the actual response resource inside the `resource` field.
+
+Example
+
+```yml
+  GetThemeResponse:
+   required:
+    - resource
+   type: object
+   properties:
+    resource:
+     $ref: '#/components/schemas/Theme'
+```
+
+| |  Return a full set of business and technical related fields. Make sure to include the modificationCount field to make updates possible. |
+| ----------------------------------------------------------------------------------------------------------------------------------------- |
+
+### [](#post)POST
+
+```yml
+POST /{apiVersion}/{resources}
+POST /{apiVersion}/{resources}/search
+```
+
+* Used for creation, search, or import.
+* Returns `201 CREATED`. Optional with location header or created resource as response.
+* Returns `400 BAD REQUEST` for invalid input or constraint violations.
+
+#### [](#search)Search
+
+* To support pagination include the following mandatory criteria:
+
+```yml
+    pageNumber:
+      format: int32
+      description: The number of page.
+      default: 0
+      type: integer
+    pageSize:
+      format: int32
+      description: The size of page
+      default: 100
+      maximum: 1000
+      type: integer
+```
+
+and the following fields in the response:
+
+```yml
+    stream:
+      type: array
+      items:
+       $ref: '#/components/schemas/ThemeAbstract'
+    totalElements:
+      format: int64
+      description: The total elements in the resource.
+      type: integer
+    number:
+      format: int32
+      type: integer
+    size:
+      format: int32
+      type: integer
+    totalPages:
+      format: int64
+      type: integer
+```
+
+| |  Return abstracts in your page result with a minimum set of needed fields to reduce the amount of transfered data. |
+| -------------------------------------------------------------------------------------------------------------------- |
+
+### [](#put)PUT
+
+```yml
+PUT /{apiVersion}/{resources}/{id}
+```
+
+* Full update of business entity.
+* Returns `200 OK`. Optional with updated resource as response.
+* Returns `400 BAD REQUEST` if the request fails (e.g. constraint violation)
+* Returns `404 NOT FOUND` if the targeted entity is not found.
+* Include the actual response resource inside the `resource` field.
+
+Example
+
+```yml
+   UpdateThemeResponse:
+   type: object
+   properties:
+    resource:
+     $ref: '#/components/schemas/Theme'
+```
+
+| |  Make sure to include the full business entity and the most recent modificationCount retrieved by the previous GET request to avoid optimisticlock exceptions. |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+
+### [](#patch)PATCH
+
+```yml
+PATCH /{apiVersion}/{resources}/{id}
+```
+
+* Partial update of resource.
+* Returns `200 OK`. Optional with updated resource as response.
+* Returns `400 BAD REQUEST` or `404 NOT FOUND`.
+
+### [](#delete)DELETE
+
+```yml
+DELETE /{apiVersion}/{resources}/{id}
+```
+
+* Idempotent deletion.
+* Returns `204 NO CONTENT`.
+* Returns `400 BAD REQUEST` for constraint violations.
+
+## [](#error-handling)Error Handling
+
+Use `ProblemDetailResponse` as defined in [RFC 7807](https://datatracker.ietf.org) for `400`.
+
+ProblemDetailResponse 
+
+```YML
+    ProblemDetailResponse:
+      type: object
+      properties:
+        errorCode:
+          type: string
+        detail:
+          type: string
+        params:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProblemDetailParam'
+        invalidParams:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProblemDetailInvalidParam'
+    ProblemDetailParam:
+      type: object
+      properties:
+        key:
+          type: string
+        value:
+          type: string
+    ProblemDetailInvalidParam:
+      type: object
+      properties:
+        name:
+          type: string
+        message:
+          type: string
+```
+
+ProblemDetailResponse Example 
+
+```YML
+      responses:
+        200:
+          description: ExampleResource updated successfully
+        400:
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetailResponse'
+```
+
+| |  Do not include 401, 403, 500 errors in OpenAPI files. 401, 403 and 500 are handled by the framework. |
+| ------------------------------------------------------------------------------------------------------- |
+
+## [](#code-style)Code Style
+
+* Order endpoints this way: GET, POST, PUT, PATCH, DELETE.
+* Use a consistent way of indentations.
+* Use camelCase for `tag` and `operationId`.
+* Use PascalCase for object names.
+
+## [](#examples)Examples
+
+Take a look at the OpenAPI files of our official OneCX applications:<https://github.com/onecx>
+
 AI: Work with Agents
 ====================
 This page provides an overview of AI agents, their benefits, and how to set them up for your projects.
@@ -1772,290 +2056,6 @@ sudo update-ca-certificates
 
 | |  If You Still face the same issue & your are using WSL, Add Mcp Server in Remote Workspace. |
 | --------------------------------------------------------------------------------------------- |
-
-OneCX API Guidelines
-====================
-## [](#introduction)Introduction
-
-This document defines the standards and best practices for designing REST APIs using OpenAPI specifications. It ensures consistency, maintainability, and clarity across all OneCX applications. However, they may not cover every possible use case or technical scenario.
-
-## [](#general-principles)General Principles
-
-* Follow an API-first approach: design OpenAPI spec before implementation.
-* Use consistent naming and DTO patterns.
-* Prefer plural nouns for resource names.
-* Use standard HTTP methods: GET, POST, PUT, PATCH, DELETE.
-* Define your objects in the schemas tab and use references to them in your endpoint definitions.
-* Avoid code duplication, if possible reuse objects.
-* Avoid the use of quotation marks for tags, descriptions etc. if not really needed.
-
-## [](#api-versioning)API Versioning
-
-* Use versioning in the URL path: `/v1`, `/v2`, etc.
-* For internal APIs use `/internal/`.
-* Make sure to include the version into the name of your OpenAPI file e.g. `hello-world-v1.yaml`.
-* Use the `version` tag at the top of your OpenAPI file to set the version.
-
-## [](#resource-naming)Resource Naming
-
-* Use **plural** form of entity names: `/themes`, `/users`.
-* Use up to 2 path parameters. If more are needed, use the request body.
-
-## [](#mandatory-schema-fields)Mandatory Schema Fields
-
-### [](#general)General
-
-| title       | {applicationName} {external \| internal} service {version}Example: onecx-help external service V1 |
-| ----------- | ------------------------------------------------------------------------------------------------- |
-| description | Short description of the purpose of this API and which entities are targeted.                     |
-| version     | Version of the OpenAPI fileExample: 1.0.0                                                         |
-| servers     | {url}:{port} of the application                                                                   |
-| tags        | List all used tags like this \- name: {tagName}   description: short description of the purpose   |
-| paths       | Endpoint definitions                                                                              |
-| schemas     | Object definitions                                                                                |
-
-Example using mandatory schema fields 
-
-```yml
-openapi: 3.0.3
-info:
-  title: onecx-hello-world external service V1
-  description: This API provides endpoints for managing Hello World.
-  version: 1.0.0
-servers:
-  - url: "http://onecx-hello-world:8080"
-tags:
-  - name: helloV1
-    description: Managing Hello
-  - name: worldV1
-    description: Managing World
-```
-
-### [](#endpoints)Endpoints
-
-| tags        | Use camel case for all tags like {tagName}                             |
-| ----------- | ---------------------------------------------------------------------- |
-| description | Description of the purpose of this endpoint.                           |
-| operationId | Name of the generated Java method.                                     |
-| requestBody | Definition of the required object and content-type. Not needed for GET |
-| responses   | Possible response-codes including description and object definitions.  |
-
-For response description please use the following pattern: `{Resource} {operation} {status}`
-
-Examples
-
-Theme created successfully.  
-Theme not found.
-
-## [](#dto-naming-convention)DTO Naming Convention
-
-| |  Use the following conventions for the naming of responses and request bodies for **all** HTTP Methods. |
-| --------------------------------------------------------------------------------------------------------- |
-
-```yml
-<Get|Create|Update|Patch|Search><ResourceName><Request|Response>
-```
-
-Examples
-
-CreateThemeRequest  
-GetUserResponse
-
-| |  Do not include the suffix DTO in your object names. This should and will be added by the generator. If you plan to just return a sub-set of a resource, e.g. as result of an /search endpoint, name your object with the suffix Abstract. Like this for example: ThemeAbstract. |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-
-## [](#http-methods)HTTP Methods
-
-### [](#get)GET
-
-```yml
-GET /{apiVersion}/{resources}/{id}
-```
-
-* No request body.
-* Returns `200 OK` with list or single resource.
-* Returns `404 NOT FOUND` if entity does not exist.
-* Include the actual response resource inside the `resource` field.
-
-Example
-
-```yml
-  GetThemeResponse:
-   required:
-    - resource
-   type: object
-   properties:
-    resource:
-     $ref: '#/components/schemas/Theme'
-```
-
-| |  Return a full set of business and technical related fields. Make sure to include the modificationCount field to make updates possible. |
-| ----------------------------------------------------------------------------------------------------------------------------------------- |
-
-### [](#post)POST
-
-```yml
-POST /{apiVersion}/{resources}
-POST /{apiVersion}/{resources}/search
-```
-
-* Used for creation, search, or import.
-* Returns `201 CREATED`. Optional with location header or created resource as response.
-* Returns `400 BAD REQUEST` for invalid input or constraint violations.
-
-#### [](#search)Search
-
-* To support pagination include the following mandatory criteria:
-
-```yml
-    pageNumber:
-      format: int32
-      description: The number of page.
-      default: 0
-      type: integer
-    pageSize:
-      format: int32
-      description: The size of page
-      default: 100
-      maximum: 1000
-      type: integer
-```
-
-and the following fields in the response:
-
-```yml
-    stream:
-      type: array
-      items:
-       $ref: '#/components/schemas/ThemeAbstract'
-    totalElements:
-      format: int64
-      description: The total elements in the resource.
-      type: integer
-    number:
-      format: int32
-      type: integer
-    size:
-      format: int32
-      type: integer
-    totalPages:
-      format: int64
-      type: integer
-```
-
-| |  Return abstracts in your page result with a minimum set of needed fields to reduce the amount of transfered data. |
-| -------------------------------------------------------------------------------------------------------------------- |
-
-### [](#put)PUT
-
-```yml
-PUT /{apiVersion}/{resources}/{id}
-```
-
-* Full update of business entity.
-* Returns `200 OK`. Optional with updated resource as response.
-* Returns `400 BAD REQUEST` if the request fails (e.g. constraint violation)
-* Returns `404 NOT FOUND` if the targeted entity is not found.
-* Include the actual response resource inside the `resource` field.
-
-Example
-
-```yml
-   UpdateThemeResponse:
-   type: object
-   properties:
-    resource:
-     $ref: '#/components/schemas/Theme'
-```
-
-| |  Make sure to include the full business entity and the most recent modificationCount retrieved by the previous GET request to avoid optimisticlock exceptions. |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-
-### [](#patch)PATCH
-
-```yml
-PATCH /{apiVersion}/{resources}/{id}
-```
-
-* Partial update of resource.
-* Returns `200 OK`. Optional with updated resource as response.
-* Returns `400 BAD REQUEST` or `404 NOT FOUND`.
-
-### [](#delete)DELETE
-
-```yml
-DELETE /{apiVersion}/{resources}/{id}
-```
-
-* Idempotent deletion.
-* Returns `204 NO CONTENT`.
-* Returns `400 BAD REQUEST` for constraint violations.
-
-## [](#error-handling)Error Handling
-
-Use `ProblemDetailResponse` as defined in [RFC 7807](https://datatracker.ietf.org) for `400`.
-
-ProblemDetailResponse 
-
-```YML
-    ProblemDetailResponse:
-      type: object
-      properties:
-        errorCode:
-          type: string
-        detail:
-          type: string
-        params:
-          type: array
-          items:
-            $ref: '#/components/schemas/ProblemDetailParam'
-        invalidParams:
-          type: array
-          items:
-            $ref: '#/components/schemas/ProblemDetailInvalidParam'
-    ProblemDetailParam:
-      type: object
-      properties:
-        key:
-          type: string
-        value:
-          type: string
-    ProblemDetailInvalidParam:
-      type: object
-      properties:
-        name:
-          type: string
-        message:
-          type: string
-```
-
-ProblemDetailResponse Example 
-
-```YML
-      responses:
-        200:
-          description: ExampleResource updated successfully
-        400:
-          description: Bad request
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetailResponse'
-```
-
-| |  Do not include 401, 403, 500 errors in OpenAPI files. 401, 403 and 500 are handled by the framework. |
-| ------------------------------------------------------------------------------------------------------- |
-
-## [](#code-style)Code Style
-
-* Order endpoints this way: GET, POST, PUT, PATCH, DELETE.
-* Use a consistent way of indentations.
-* Use camelCase for `tag` and `operationId`.
-* Use PascalCase for object names.
-
-## [](#examples)Examples
-
-Take a look at the OpenAPI files of our official OneCX applications:<https://github.com/onecx>
 
 OneCX Shell Integration
 ====================
@@ -21122,46 +21122,6 @@ Impact: No styles for the application are loaded
 
 * Ensure your App exposes its styles.css as described in [Expose App styles.css](../docs-guides-ui/setup/recommended/expose-component-styles/angular.html#angular-expose-app-styles).
 
-undefined
-====================
-## [](#data-list-grid-a11y-overview)Data List Grid Accessibility
-
-This component displays data as a list or grid and allows you to switch between them. It uses the p-data-view component from the PrimeNG library to manage the view. The following roles have been added to the template in the component to improve accessibility:
-
-* `list` role on the container element
-* `listitem` role on each item element
-
-To ensure the component is accessible, please add `role="listitem"` to each `item` element rendered in the template. This helps screen readers properly identify and navigate through the list or grid items.
-
-### [](#data-list-grid-a11y-grid-title)Grid item title
-
-The title of a grid card is rendered as a native `<button type="button" name="data-grid-item-title-button">` only when all of the following are true:
-
-* the `viewItem` output is observed (a handler is bound),
-* the user has the `viewPermission`,
-* the resolved title (`titleLineId`) is not empty.
-
-Otherwise the title is rendered as plain text in a `<span>`, so no focusable element without an accessible name or action is exposed. The button is reachable with kbd:\[Tab\] and activated with kbd:\[Enter\] or kbd:\[Space\].
-
-| |  Earlier versions rendered the title as <a> inside .item-name. Tests or page objects that used the selector .item-name a must switch to button\[name=data-grid-item-title-button\]. |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-
-### [](#data-list-grid-a11y-list-values)List item values
-
-In the list layout the column values of an item are rendered as a description list: one `<dl>` per item, with a `<div>` per column that contains a `<dt>` (translated column name) and a `<dd>` (value). Screen readers announce each value together with its column name. The deferred-loading placeholder is hidden from assistive technology (`aria-hidden="true"`) so it does not break the `list`/`listitem` structure.
-
-## [](#data-table-a11y-overview)Data Table Accessibility
-
-The `<table>` rendered by `ocx-data-table` always has an accessible name. By default it uses the translated key `OCX_DATA_TABLE.TABLE_ARIA_LABEL` ("Data table"). Set the `tableAriaLabel` input to give the table a more specific name, for example:
-
-```html
-<ocx-interactive-data-view [tableAriaLabel]="'Orders overview'" ...></ocx-interactive-data-view>
-```
-
-The input exists on `ocx-data-table` and is forwarded by `ocx-data-view` and `ocx-interactive-data-view`.
-
-The row expansion toggle sets `aria-expanded` and only references the expanded row with `aria-controls` while that row is rendered, so the reference always points to an existing element.
-
 OneCX Consent
 ====================
 ## [](#overview)Overview
@@ -22468,6 +22428,46 @@ module.exports = [
 ]
 ```
 
+undefined
+====================
+## [](#data-list-grid-a11y-overview)Data List Grid Accessibility
+
+This component displays data as a list or grid and allows you to switch between them. It uses the p-data-view component from the PrimeNG library to manage the view. The following roles have been added to the template in the component to improve accessibility:
+
+* `list` role on the container element
+* `listitem` role on each item element
+
+To ensure the component is accessible, please add `role="listitem"` to each `item` element rendered in the template. This helps screen readers properly identify and navigate through the list or grid items.
+
+### [](#data-list-grid-a11y-grid-title)Grid item title
+
+The title of a grid card is rendered as a native `<button type="button" name="data-grid-item-title-button">` only when all of the following are true:
+
+* the `viewItem` output is observed (a handler is bound),
+* the user has the `viewPermission`,
+* the resolved title (`titleLineId`) is not empty.
+
+Otherwise the title is rendered as plain text in a `<span>`, so no focusable element without an accessible name or action is exposed. The button is reachable with kbd:\[Tab\] and activated with kbd:\[Enter\] or kbd:\[Space\].
+
+| |  Earlier versions rendered the title as <a> inside .item-name. Tests or page objects that used the selector .item-name a must switch to button\[name=data-grid-item-title-button\]. |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+
+### [](#data-list-grid-a11y-list-values)List item values
+
+In the list layout the column values of an item are rendered as a description list: one `<dl>` per item, with a `<div>` per column that contains a `<dt>` (translated column name) and a `<dd>` (value). Screen readers announce each value together with its column name. The deferred-loading placeholder is hidden from assistive technology (`aria-hidden="true"`) so it does not break the `list`/`listitem` structure.
+
+## [](#data-table-a11y-overview)Data Table Accessibility
+
+The `<table>` rendered by `ocx-data-table` always has an accessible name. By default it uses the translated key `OCX_DATA_TABLE.TABLE_ARIA_LABEL` ("Data table"). Set the `tableAriaLabel` input to give the table a more specific name, for example:
+
+```html
+<ocx-interactive-data-view [tableAriaLabel]="'Orders overview'" ...></ocx-interactive-data-view>
+```
+
+The input exists on `ocx-data-table` and is forwarded by `ocx-data-view` and `ocx-interactive-data-view`.
+
+The row expansion toggle sets `aria-expanded` and only references the expanded row with `aria-controls` while that row is rendered, so the reference always points to an existing element.
+
 Library: @onecx/build-utils
 ====================
 ## [](#overview)Overview
@@ -23188,6 +23188,22 @@ __Table 18\. UserProfileAccountSettingsLocaleAndTimeSettings structure__
 | |  For Angular-based applications, the [@onecx/angular-integration-interface offers an Injectable UserService service](angular-integration-interface.html#user-service) exposing functions useful when dealing with user related data. |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 
+React Libraries
+====================
+## [](#overview)Overview
+
+The React libraries in `onecx-portal-ui-libs` provide building blocks for integrating React microfrontends with the OneCX platform. They complement the framework-agnostic [@onecx/integration-interface](integration-interface.html) by adding React-focused helpers, HOCs, and integration utilities.
+
+## [](#libraries)Libraries
+
+| Library                                | Description                                                                                                 |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| **@onecx/react-auth**                  | React helpers for authentication and integration with OneCX security flows.                                 |
+| **@onecx/react-integration-interface** | React-friendly wrappers and types for working with OneCX integration topics and interfaces.                 |
+| **@onecx/react-utils**                 | Utilities and HOCs for styling isolation, scoping, and common integration patterns in React microfrontends. |
+| **@onecx/react-remote-components**     | React utilities for consuming and rendering remote components registered in the OneCX platform.             |
+| **@onecx/react-webcomponents**         | Helpers for using web components in React-based OneCX microfrontends.                                       |
+
 ngrx-linter-rules
 ====================
 `@onecx/ngrx-linter-rules` is an ESLint plugin that provides opinionated NgRx rules. It ships with a predefined config (`recommended`) which enables all rules with the severity `warn`.
@@ -23283,22 +23299,6 @@ module.exports = [
   },
 ]
 ```
-
-React Libraries
-====================
-## [](#overview)Overview
-
-The React libraries in `onecx-portal-ui-libs` provide building blocks for integrating React microfrontends with the OneCX platform. They complement the framework-agnostic [@onecx/integration-interface](integration-interface.html) by adding React-focused helpers, HOCs, and integration utilities.
-
-## [](#libraries)Libraries
-
-| Library                                | Description                                                                                                 |
-| -------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| **@onecx/react-auth**                  | React helpers for authentication and integration with OneCX security flows.                                 |
-| **@onecx/react-integration-interface** | React-friendly wrappers and types for working with OneCX integration topics and interfaces.                 |
-| **@onecx/react-utils**                 | Utilities and HOCs for styling isolation, scoping, and common integration patterns in React microfrontends. |
-| **@onecx/react-remote-components**     | React utilities for consuming and rendering remote components registered in the OneCX platform.             |
-| **@onecx/react-webcomponents**         | Helpers for using web components in React-based OneCX microfrontends.                                       |
 
 OneCX IconService
 ====================
@@ -24148,6 +24148,645 @@ For recommended libraries, the function applies the following defaults:
 * `singleton`: `false` — Allows multiple versions to coexist
 * `strictVersion`: `false` — Permits version flexibility
 * `eager`: `false` — Enables lazy loading of shared modules
+
+Adjust ngrx-accelerator library utilities
+====================
+Several store connector utilities have been moved from the `ngrx-accelerator` library to `ngrx-integration-interface`. The following utilities were moved:
+
+* `OneCxActions` constant
+* `oneCxReducer` constant
+* `OneCxSelectors` type
+* `getOneCxSelectors` function
+* `createOneCxSelector` function
+* `LocationState` type
+* `OneCxState` interface
+* `NavigatedEventStoreConnectorService` class
+* `provideNavigatedEventStoreConnector` provider function
+* `PermissionsStoreConnectorService` class
+* `providePermissionsStoreConnector` provider function
+
+Update the imports for the utilities listed above to reference `ngrx‑integration‑interface` instead of `ngrx‑accelerator`.
+
+**Example**:
+
+Before
+
+```typescript
+import { OneCxActions } from 'ngrx-accelerator';
+```
+
+After
+
+```typescript
+import { OneCxActions } from 'ngrx-integration-interface';
+```
+
+undefined
+====================
+AI Migration Agent 
+
+**Before You Start**
+
+Make sure you have the Recommended MCP servers configured before running the migration agent. For detailed setup instructions, see the [MCP Server Setup Guide](../../../onecx-docs-dev/ai/mcp%5Fserver%5Fsetup.html) ([published reference](https://onecx.github.io/docs/documentation/current/onecx-docs-dev/ai/mcp%5Fserver%5Fsetup.html)).
+
+**Setup**
+
+1. Clone or pull the latest version of the repository:  
+```bash  
+git clone https://github.com/onecx/onecx-ai-refactoring-agents.git  
+# or if already cloned:  
+cd onecx-ai-refactoring-agents && git pull  
+```
+2. Follow the setup instructions in the repository [README](https://github.com/onecx/onecx-ai-refactoring-agents/blob/main/angular/updates/README.md).
+
+**Usage**
+
+To migrate from Angular 18 to Angular 19, use the following command in your AI assistant:
+
+```bash
+/migrate-20
+```
+
+The migration agent will guide you through the pre-migration and post-migration steps, including PrimeNG updates if applicable.
+
+Migrate OneCX App from Angular 19 to Angular 20
+====================
+## [](#overview)Overview
+
+This guide provides comprehensive step-by-step instructions for migrating OneCX applications from Angular 19 to Angular 20\. As part of upgrading to Angular 20, you must update your OneCX UI libraries to version 7\. This library update is not a standalone migration but a required part of the Angular version upgrade process, as OneCX v7 libraries provide Angular 20 compatibility and include necessary breaking changes.
+
+## [](#prerequisites)Prerequisites
+
+Before starting this migration:
+
+* Your OneCX application is currently running on Angular 19
+* You have OneCX UI libraries v6.x installed
+* You have a working development environment
+
+## [](#ai-driven-migration-assistance)AI Driven Migration Assistance
+
+To simplify the migration process, you can use the AI-driven migration assistant. The [OneCX AI Refactoring Agents](https://github.com/onecx/onecx-ai-refactoring-agents) repository provides a dedicated migration agent to automate the OneCX Angular migration process. Below is the migration agent setup, which you can copy and use with your preferred AI tool. These agents have been tested with GitHub Copilot (Claude Sonnet 4.6) in agent mode.
+
+AI Migration Agent 
+
+**Before You Start**
+
+Make sure you have the Recommended MCP servers configured before running the migration agent. For detailed setup instructions, see the [MCP Server Setup Guide](../../../onecx-docs-dev/ai/mcp%5Fserver%5Fsetup.html) ([published reference](https://onecx.github.io/docs/documentation/current/onecx-docs-dev/ai/mcp%5Fserver%5Fsetup.html)).
+
+**Setup**
+
+1. Clone or pull the latest version of the repository:  
+```bash  
+git clone https://github.com/onecx/onecx-ai-refactoring-agents.git  
+# or if already cloned:  
+cd onecx-ai-refactoring-agents && git pull  
+```
+2. Follow the setup instructions in the repository [README](https://github.com/onecx/onecx-ai-refactoring-agents/blob/main/angular/updates/README.md).
+
+**Usage**
+
+To migrate from Angular 18 to Angular 19, use the following command in your AI assistant:
+
+```bash
+/migrate-20
+```
+
+The migration agent will guide you through the pre-migration and post-migration steps, including PrimeNG updates if applicable.
+
+## [](#migration-steps-before-angular-20)Migration Steps before upgrading to Angular 20
+
+To simplify the migration process, it is recommended to complete the following steps before upgrading to Angular 20\. You can click the name of any change to open a detailed migration guide with instructions, code examples, and explanations.
+
+* [Remove keycloak-js from your application](remove-keycloak-js.html)
+* [Remove @onecx/shell-core](remove-shell-core.html)
+
+After these steps are completed, it is recommended to build the application to ensure that there are no remaining issues before proceeding with the Angular 20 upgrade:
+
+```bash
+npm run build
+```
+
+## [](#upgrade-to-angular-20)Upgrade to Angular 20
+
+After completing the pre-migration steps, you can proceed with upgrading your application to Angular 20.
+
+If the project is an NX workspace, follow the instructions in [Upgrade NX Application to Angular 20](update-nx-angular-version-20.html). After completing the NX migration steps, also review the official Angular update guide for any additional steps or considerations: [Angular Update Guide](https://angular.dev/update-guide?v=19.0-20.0&l=3).
+
+If the project is not an NX workspace, follow the official Angular update guide to perform the version upgrade by following this link: [Angular Update Guide](https://angular.dev/update-guide?v=19.0-20.0&l=3).
+
+## [](#migration-steps-after-angular-20)Migration Steps after upgrading to Angular 20
+
+Once the previous steps are completed, **the application should be upgraded to Angular 20 and libs v7 should be installed**. After the version updates are completed, the remaining steps of the migration can be followed.
+
+* [Required Package Updates](update-v7-packages.html)
+* [Adjust ngrx-accelerator library utilities](adjust-ngrx-accelerator.html)
+* [Update package imports for PrimeNG theming](update-primeng-package.html)
+* [Update package imports for style utilities](update-style-package.html)
+* [Migrate to OnecxTranslateLoader translation mechanism](migrate-to-onecx-translate-loader.html)
+* [Use updated ObjectDetailItem interface for PageHeaderComponent](use-new-object-detail-item-interface.html)
+* [Be aware of the PortalDialogService signature changes](portal-dialog-service-signature-changes.html)
+* [Leverage Angular guards](updated-guards-usage.html)
+
+Migrate to <code>OnecxTranslateLoader</code>
+====================
+In v7, the translation loading mechanism in `@onecx/angular-utils` has been refactored.
+
+The following items have been **removed**:
+
+* `AsyncTranslateLoader` class
+* `createTranslateLoader` function
+
+The following item has been **added** and must now be used for translation:
+
+* `OnecxTranslateLoader` class
+
+All applications need to migrate to this new loader and the new way of providing `TranslateService`. Please follow the steps below to update your application.
+
+## [](#%5Frequired%5Fmigration%5Fsteps)Required migration steps
+
+* Remove all imports and usages of:  
+   * `AsyncTranslateLoader`  
+   * `createTranslateLoader`
+* Update `module.ts` to provide translation using the new mechanism
+* Replace existing loader configuration with `OnecxTranslateLoader`
+
+## [](#%5Fprovide%5Ftranslation%5Fusing%5Fonecxtranslateloader)Provide translation using `OnecxTranslateLoader`
+
+With the removal of `createTranslateLoader` and `AsyncTranslateLoader`, translation loading is handled through `provideTranslateService()` from `@ngx-translate/core`, combined with the `OnecxTranslateLoader`. Please change the way your application is providing translation loader in `module.ts` file.
+
+### [](#%5Fbefore)Before
+
+Previously, translation was provided using factory-based loader:
+
+```ts
+@NgModule({
+  declarations: [AppEntrypointComponent],
+  imports: [
+    ...
+    TranslateModule.forRoot({
+      isolate: true,
+      loader: { provide: TranslateLoader, useFactory: createTranslateLoader, deps: [HttpClient] },
+      missingTranslationHandler: {
+        provide: MissingTranslationHandler,
+        useClass: AngularAcceleratorMissingTranslationHandler
+      }
+    })
+    ...
+  ],
+  providers: [
+    ...
+  ]
+})
+```
+
+### [](#%5Fafter)After
+
+Now you must use `provideTranslateService()` and configure `OnecxTranslateLoader` via `provideTranslateLoader()`:
+
+```ts
+@NgModule({
+  declarations: [AppEntrypointComponent],
+  imports: [
+    ...
+  ],
+  providers: [
+    ...
+    provideTranslateService({
+      defaultLanguage: 'en',
+      loader: provideTranslateLoader(OnecxTranslateLoader),
+      missingTranslationHandler: provideMissingTranslationHandler(MultiLanguageMissingTranslationHandler)
+    }),
+    ...
+  ]
+})
+```
+
+## [](#%5Fprovide%5Ftranslation%5Fusing%5Fprovidetranslatetestingservice%5Fin%5Ftest%5Ffiles)Provide translation using `provideTranslateTestingService()` in test files
+
+Test files must no longer provide translations using `createTranslateLoader` and `TranslateLoader`. Use `provideTranslateTestingService()` from `@onecx/angular-testing` instead.
+
+### [](#%5Fbefore%5F2)Before
+
+Previously, translation was provided using `createTranslateLoader` and `TranslateLoader`:
+
+```ts
+beforeEach(waitForAsync(() => {
+  TestBed.configureTestingModule({
+    imports: [
+      ...
+      TranslateModule.forRoot({
+        loader: { provide: TranslateLoader, useFactory: createTranslateLoader, deps: [HttpClient] }
+      })
+      ...
+    ],
+    providers: [
+      ...
+    ]
+  })
+}))
+```
+
+or `TranslateTestingModule.withTranslations()`:
+
+```ts
+beforeEach(waitForAsync(() => {
+  TestBed.configureTestingModule({
+    imports: [
+      ...
+      TranslateTestingModule.withTranslations({
+          de: require('src/assets/i18n/de.json'),
+          en: require('src/assets/i18n/en.json')
+        }).withDefaultLanguage('en')
+      ...
+    ],
+    providers: [
+      ...
+    ]
+  })
+}))
+```
+
+### [](#%5Fafter%5F2)After
+
+Right now we want to have one version using `provideTranslateTestingService()`:
+
+```ts
+beforeEach(waitForAsync(() => {
+  TestBed.configureTestingModule({
+    imports: [
+      ...
+    ],
+    providers: [
+      ...
+      provideTranslateTestingService({
+        de: require('src/assets/i18n/de.json'),
+        en: require('src/assets/i18n/en.json')
+      })
+      ...
+    ]
+  })
+
+  const translate = TestBed.inject(TranslateService)
+  translate.setFallbackLang('en')
+}))
+```
+
+## [](#%5Fupdate%5Fapp%5Fcomponent%5Fts%5Finjection%5Fto%5Fdi%5Fpattern%5Frecommended)Update `app.component.ts` injection to DI pattern (Recommended)
+
+`TranslateService` should no longer be injected via constructor. The recommended way is using Angular’s `inject()` function.
+
+Injection Example 
+
+Before
+
+```ts
+import { Component} from '@angular/core'
+import { TranslateService } from '@ngx-translate/core'
+import { PrimeNG } from 'primeng/config'
+import { UserService } from '@onecx/angular-integration-interface'
+
+@Component({
+  standalone: false,
+  selector: 'ocx-shell-root',
+  templateUrl: './app.component.html'
+})
+export class AppComponent implements OnInit {
+  title = 'shell'
+
+  constructor(
+    private readonly translateService: TranslateService,
+    private readonly config: PrimeNG,
+    private readonly userService: UserService
+  ) {}
+
+  ...
+}
+```
+
+After
+
+```ts
+import { Component, inject } from '@angular/core'
+import { TranslateService } from '@ngx-translate/core'
+import { PrimeNG } from 'primeng/config'
+import { UserService } from '@onecx/angular-integration-interface'
+
+@Component({
+  standalone: false,
+  selector: 'ocx-shell-root',
+  templateUrl: './app.component.html'
+})
+export class AppComponent implements OnInit {
+  title = 'shell'
+
+  private readonly translateService: TranslateService = inject(TranslateService)
+  private readonly config: PrimeNG = inject(PrimeNG)
+  private readonly userService: UserService = inject(UserService)
+
+  ...
+}
+```
+
+PortalDialogService Signature Changes
+====================
+In version 7, updates in the PrimeNG Dynamic Dialog API (introduced in PrimeNG 20) required changes to the `PortalDialogService` method signatures.
+
+## [](#%5Fsummary%5Fof%5Fchanges)Summary of Changes
+
+* The return type of `openDialog<T>` changed from: `Observable<DialogState<T>>` to `Observable<DialogState<T> | null>`
+
+## [](#%5Fupdate%5Fyour%5Fapplication)Update Your Application
+
+* Adjust your handling of `openDialog()` results. Since the method may now return `Observable<null>`, your code must handle the case where a dialog cannot be created.
+
+| |  If openDialog() returns Observable<null>, the dialog creation has failed. Check the browser console for PortalDialogService warnings or errors. |
+| -------------------------------------------------------------------------------------------------------------------------------------------------- |
+
+Remove <code>keycloak-js</code> from your application
+====================
+The `keycloak-js` dependency in `@onecx/angular-auth` has been marked as **optional**. This means:
+
+* The Onecx Shell application **still requires** `keycloak-js`.
+* Other applications **should remove it** unless they directly use Keycloak inside the app.
+
+## [](#%5Funinstall%5Fkeycloak%5Fjs)Uninstall `keycloak-js`
+
+Run the following command in your application project:
+
+```bash
+npm uninstall keycloak-js
+```
+
+## [](#%5Fverify%5Fthat%5Fyour%5Fapp%5Fworks%5Fwithout%5Fkeycloak%5Fjs)Verify That Your App Works Without `keycloak-js`
+
+After uninstalling, check whether your app throws the following error in the browser console:
+
+```console
+Keycloak initialization failed! Could not load keycloak-js library which is required in the current environment.
+```
+
+If you see this error, your application **still needs `keycloak-js`**, and you must reinstall it.
+
+Remove @onecx/shell-core
+====================
+In version 7 of the libraries, the `@onecx/shell-core` package has been removed. Shell layout components and `WorkspaceConfigBffService` have been moved to the `shell-ui` application. All `@onecx/shell-core` imports and any related usage must be removed from your application.
+
+**Actions**
+
+* Uninstall the deprecated package:
+
+```bash
+npm uninstall --save @onecx/shell-core
+```
+
+* Remove all imports and usage from the project
+
+| |  The moved components and services are now provided directly by the shell‑ui application and should be consumed from there. |
+| ----------------------------------------------------------------------------------------------------------------------------- |
+
+Upgrade NX Application to Angular 20
+====================
+This guide describes how to upgrade an NX-based OneCX application to Angular 20\. Complete the pre-migration steps from the main migration guide before you continue.
+
+## [](#%5Fupdate%5Fonecxnx%5Fplugin)Update @onecx/nx-plugin
+
+Update `@onecx/nx-plugin` to latest 7.x.y available.
+
+```bash
+npm install @onecx/nx-plugin@^7
+```
+
+## [](#%5Fupdate%5Fnx%5Fpackages)Update NX Packages
+
+Update the Angular and NX packages in your workspace by running:
+
+```bash
+nx migrate 22.6.4 --interactive
+```
+
+This command prompts you to apply updates for each major version of Angular and TypeScript. Apply all proposed updates up to Angular 20.3 and TypeScript 5.9.
+
+For details on NX / Angular compatibility, refer to the [Angular NX Version Matrix](https://nx.dev/docs/technologies/angular/guides/angular-nx-version-matrix).
+
+For details on `nx migrate`, refer to the official documentation: [NX Migrate Documentation](https://nx.dev/docs/guides/tips-n-tricks/advanced-update).
+
+## [](#%5Fupdate%5Fpackage%5Fversions%5Fin%5Fpackage%5Fjson)Update Package Versions in package.json
+
+1. After running the migration command, update the remaining packages manually. Update all `@onecx/*` packages to latest available `7.x.y` version.  
+Example:  
+```json  
+npm install @onecx/<package-name>@^7  
+```
+2. Update the packages listed here to the specified versions: [Required Package Updates](update-v7-packages.html).
+3. After updating `package.json`, run `npm install` to install the new versions. If you see peer dependency errors, update the affected packages to compatible versions.
+
+| |  If you still see dependency conflicts that reference old versions, reinstall dependencies from scratch: rm -rf node\_modules package-lock.json .angular dist \~/.angular/cache && npm cache clean --force && npm install |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+
+| |  Make sure to migrate the updated packages and resolve any breaking changes. Refer to the official documentation of each package for migration guides and instructions. |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+
+## [](#%5Frun%5Fnx%5Fmigration)Run NX Migration
+
+After updating the package versions, run the following command to apply the generated migrations:
+
+```bash
+nx migrate --run-migrations
+```
+
+After this step, proceed with the remaining post-migration steps.
+
+## [](#%5Fcleanup%5Fmigration%5Fdependencies)Cleanup Migration Dependencies
+
+After completing all migration steps, remove migration-only dependencies that are no longer required:
+
+```bash
+npm uninstall @onecx/nx-migration-utils @nx/devkit
+```
+
+Update package imports for PrimeNG theming
+====================
+In version 7, the PrimeNG theming utilities have been moved to a separate subpackage:`@onecx/angular-utils/theme/primeng` within the `@onecx/angular-utils` library.
+
+## [](#%5Fupdate%5Fimport%5Fpath)Update import path
+
+Please update all imports related to PrimeNG theming utilities to use the new package.
+
+Before
+
+```typescript
+import { provideThemeConfig } from '@onecx/angular-utils'
+```
+
+After
+
+```typescript
+import { provideThemeConfig } from '@onecx/angular-utils/theme/primeng'
+```
+
+## [](#%5Fprimeng%5Fsubpackage%5Fpublic%5Fapi%5Fcontents)PrimeNG subpackage public API contents
+
+### [](#%5Fclasses)Classes
+
+* `CustomUseStyle`
+* `ThemeConfigService`
+
+### [](#%5Ffunctions)Functions
+
+* `adjustColor`
+* `colorDelta`
+* `createPalette`
+* `normalizeKeys`
+* `provideThemeConfig`
+* `provideThemeConfigService`
+
+### [](#%5Fconstants)Constants
+
+* `CustomPreset`
+* `standardColorAdjustment`
+
+### [](#%5Finjection%5Ftokens)Injection Tokens
+
+* `IS_ADVANCED_THEMING`
+* `THEME_OVERRIDES`
+
+### [](#%5Finterfaces)Interfaces
+
+* `ColorAdjustment`
+* `ThemeConfigProviderOptions`
+
+### [](#%5Ftypes)Types
+
+* `ThemeOverrides`
+
+Update package imports for style utilities
+====================
+In version 7, the style utilities have been moved to a separate subpackage:`@onecx/angular-utils/style` within the `@onecx/angular-utils` library.
+
+## [](#%5Fupdate%5Fimport%5Fpath)Update import path
+
+Please update all imports related to micro-frontend and remote component style utilities to use the new package.
+
+Before
+
+```typescript
+import { updateStylesForMfeChange } from '@onecx/angular-utils'
+```
+
+After
+
+```typescript
+import { updateStylesForMfeChange } from '@onecx/angular-utils/style'
+```
+
+## [](#%5Fstyle%5Fsubpackage%5Fpublic%5Fapi%5Fcontents)Style subpackage public API contents
+
+### [](#%5Ffunctions)Functions
+
+* `addStyleToHead`
+* `createApplicationScopedCss`
+* `createCssRequestHeaders`
+* `createStyleUsedByMfeRc`
+* `fetchAppCss`
+* `getAllStylesUsedByKey`
+* `getAppStyleByScope`
+* `getStyleUsageCount`
+* `getStyleUsageCountForRc`
+* `isResponseValidCss`
+* `isStyleUsedByMfe`
+* `removeAllMfeUsagesFromStyles`
+* `removeAllRcUsagesFromStyles`
+* `removeMfeUsageFromStyle`
+* `removeRcUsageFromStyle`
+* `replaceRootAndHtmlWithScope`
+* `replaceRootWithScope`
+* `replaceStyleContent`
+* `slotNameToPropertyName`
+* `updateStylesForMfeChange`
+* `updateStylesForRcCreation`
+* `useStyleForMfe`
+* `useStyleForRc`
+
+### [](#%5Fconstants)Constants
+
+* `dataAppStylesAttribute`
+* `dataAppStylesKey`
+* `dataMfeStylesAttribute`
+* `dataMfeStylesKey`
+* `dataRcStylesAttribute`
+* `dataRcStylesKey`
+* `dataRcStylesStart`
+* `dataShellStylesAttribute`
+* `dataShellStylesKey`
+
+Required Package Updates
+====================
+If the following packages are used in your project, update them to ensure compatibility with Angular 20:
+
+| Package                               | Required Version | Notes                                                            |
+| ------------------------------------- | ---------------- | ---------------------------------------------------------------- |
+| @onecx/\*                             | ^7.x.y           | Update to the latest 7.x.y version available.                    |
+| @ngrx/\*                              | ^20.x.y          | Update to the latest Angular 20 compatible version.              |
+| @ngx-translate/core                   | ^17.0.0          | Updated for Angular 20 compatibility                             |
+| @ngx-translate/http-loader            | ^17.0.0          | Compatible with @ngx-translate/core v17                          |
+| @primeng                              | ^20.3.0          | Updated for Angular 20 compatibility                             |
+| primeicons                            | ^7.0.0           | Updated for Angular 20 compatibility                             |
+| primeflex                             | ^4.0.0           | Updated for Angular 20 compatibility                             |
+| @primeng/themes                       | ^20.0.0          | Updated for Angular 20 compatibility                             |
+| ngrx-store-localstorage               | ^20.0.0          | Updated for Angular 20 compatibility                             |
+| zod                                   | ^4.0.0           | Updated for Angular 20 and @onecx/ngrx-accelerator compatibility |
+| @angular-architects/module-federation | ^20.0.0          | Updated for Angular 20 compatibility                             |
+| ngx-build-plus                        | ^20.0.0          | Angular 20 compatible version                                    |
+
+## [](#installation-commands)Installation Commands
+
+Run this command to update the supporting packages:
+
+```bash
+npm install @ngx-translate/core@^17.0.0 \
+  @ngx-translate/http-loader@^17.0.0 \
+  primeng@^20.3.0 \
+  primeicons@^7.0.0 \
+  primeflex@^4.0.0 \
+  @primeng/themes@^20.0.0 \
+  ngrx-store-localstorage@^20.0.0 \
+  ngx-build-plus@^20.0.0 \
+
+npm install @ngrx/<package-name>@^20
+
+npm install @onecx/<package-name>@^7
+```
+
+Leverage Angular Guards
+====================
+In v7, Angular 20–based applications can fully use Angular’s built‑in guards. OneCx supports the following guard types:
+
+* `canActivate`
+* `canDeactivate`
+* `canActivateChild`
+
+When configuring guards in your routes, make sure that you do **not** use deprecated string‑based guards or any non‑function values. These will be **filtered out automatically** and therefore ignored by the routing system.
+
+String guard example (deprecated)
+
+```typescript
+...
+canActivate: ['canActivateName']  // ❌ deprecated string guard
+...
+```
+
+Updated ObjectDetailItem interface for PageHeaderComponent
+====================
+In version 7, the `PageHeaderComponent` input `objectDetails` uses an updated `ObjectDetailItem` interface.
+
+The following fields in `ObjectDetailItem` have changed:
+
+* `labelTooltip` (string) → `labelTooltipKey` (TranslationKey)
+* `valueTooltip` (string) → `valueTooltipKey` (TranslationKey)
+* `actionItemTooltip` (string) → `actionItemTooltipKey` (TranslationKey)
+* `actionItemAriaLabelKey` (string) → now of type `TranslationKey`
+
+If your application passes data to `objectDetails`, update these fields accordingly to match the new interface.
 
 Add Webpack Plugin for Angular Material
 ====================
@@ -26195,645 +26834,6 @@ nx migrate --run-migrations
 ```
 
 After this step, proceed with the remaining post-migration steps.
-
-Adjust ngrx-accelerator library utilities
-====================
-Several store connector utilities have been moved from the `ngrx-accelerator` library to `ngrx-integration-interface`. The following utilities were moved:
-
-* `OneCxActions` constant
-* `oneCxReducer` constant
-* `OneCxSelectors` type
-* `getOneCxSelectors` function
-* `createOneCxSelector` function
-* `LocationState` type
-* `OneCxState` interface
-* `NavigatedEventStoreConnectorService` class
-* `provideNavigatedEventStoreConnector` provider function
-* `PermissionsStoreConnectorService` class
-* `providePermissionsStoreConnector` provider function
-
-Update the imports for the utilities listed above to reference `ngrx‑integration‑interface` instead of `ngrx‑accelerator`.
-
-**Example**:
-
-Before
-
-```typescript
-import { OneCxActions } from 'ngrx-accelerator';
-```
-
-After
-
-```typescript
-import { OneCxActions } from 'ngrx-integration-interface';
-```
-
-undefined
-====================
-AI Migration Agent 
-
-**Before You Start**
-
-Make sure you have the Recommended MCP servers configured before running the migration agent. For detailed setup instructions, see the [MCP Server Setup Guide](../../../onecx-docs-dev/ai/mcp%5Fserver%5Fsetup.html) ([published reference](https://onecx.github.io/docs/documentation/current/onecx-docs-dev/ai/mcp%5Fserver%5Fsetup.html)).
-
-**Setup**
-
-1. Clone or pull the latest version of the repository:  
-```bash  
-git clone https://github.com/onecx/onecx-ai-refactoring-agents.git  
-# or if already cloned:  
-cd onecx-ai-refactoring-agents && git pull  
-```
-2. Follow the setup instructions in the repository [README](https://github.com/onecx/onecx-ai-refactoring-agents/blob/main/angular/updates/README.md).
-
-**Usage**
-
-To migrate from Angular 18 to Angular 19, use the following command in your AI assistant:
-
-```bash
-/migrate-20
-```
-
-The migration agent will guide you through the pre-migration and post-migration steps, including PrimeNG updates if applicable.
-
-Migrate OneCX App from Angular 19 to Angular 20
-====================
-## [](#overview)Overview
-
-This guide provides comprehensive step-by-step instructions for migrating OneCX applications from Angular 19 to Angular 20\. As part of upgrading to Angular 20, you must update your OneCX UI libraries to version 7\. This library update is not a standalone migration but a required part of the Angular version upgrade process, as OneCX v7 libraries provide Angular 20 compatibility and include necessary breaking changes.
-
-## [](#prerequisites)Prerequisites
-
-Before starting this migration:
-
-* Your OneCX application is currently running on Angular 19
-* You have OneCX UI libraries v6.x installed
-* You have a working development environment
-
-## [](#ai-driven-migration-assistance)AI Driven Migration Assistance
-
-To simplify the migration process, you can use the AI-driven migration assistant. The [OneCX AI Refactoring Agents](https://github.com/onecx/onecx-ai-refactoring-agents) repository provides a dedicated migration agent to automate the OneCX Angular migration process. Below is the migration agent setup, which you can copy and use with your preferred AI tool. These agents have been tested with GitHub Copilot (Claude Sonnet 4.6) in agent mode.
-
-AI Migration Agent 
-
-**Before You Start**
-
-Make sure you have the Recommended MCP servers configured before running the migration agent. For detailed setup instructions, see the [MCP Server Setup Guide](../../../onecx-docs-dev/ai/mcp%5Fserver%5Fsetup.html) ([published reference](https://onecx.github.io/docs/documentation/current/onecx-docs-dev/ai/mcp%5Fserver%5Fsetup.html)).
-
-**Setup**
-
-1. Clone or pull the latest version of the repository:  
-```bash  
-git clone https://github.com/onecx/onecx-ai-refactoring-agents.git  
-# or if already cloned:  
-cd onecx-ai-refactoring-agents && git pull  
-```
-2. Follow the setup instructions in the repository [README](https://github.com/onecx/onecx-ai-refactoring-agents/blob/main/angular/updates/README.md).
-
-**Usage**
-
-To migrate from Angular 18 to Angular 19, use the following command in your AI assistant:
-
-```bash
-/migrate-20
-```
-
-The migration agent will guide you through the pre-migration and post-migration steps, including PrimeNG updates if applicable.
-
-## [](#migration-steps-before-angular-20)Migration Steps before upgrading to Angular 20
-
-To simplify the migration process, it is recommended to complete the following steps before upgrading to Angular 20\. You can click the name of any change to open a detailed migration guide with instructions, code examples, and explanations.
-
-* [Remove keycloak-js from your application](remove-keycloak-js.html)
-* [Remove @onecx/shell-core](remove-shell-core.html)
-
-After these steps are completed, it is recommended to build the application to ensure that there are no remaining issues before proceeding with the Angular 20 upgrade:
-
-```bash
-npm run build
-```
-
-## [](#upgrade-to-angular-20)Upgrade to Angular 20
-
-After completing the pre-migration steps, you can proceed with upgrading your application to Angular 20.
-
-If the project is an NX workspace, follow the instructions in [Upgrade NX Application to Angular 20](update-nx-angular-version-20.html). After completing the NX migration steps, also review the official Angular update guide for any additional steps or considerations: [Angular Update Guide](https://angular.dev/update-guide?v=19.0-20.0&l=3).
-
-If the project is not an NX workspace, follow the official Angular update guide to perform the version upgrade by following this link: [Angular Update Guide](https://angular.dev/update-guide?v=19.0-20.0&l=3).
-
-## [](#migration-steps-after-angular-20)Migration Steps after upgrading to Angular 20
-
-Once the previous steps are completed, **the application should be upgraded to Angular 20 and libs v7 should be installed**. After the version updates are completed, the remaining steps of the migration can be followed.
-
-* [Required Package Updates](update-v7-packages.html)
-* [Adjust ngrx-accelerator library utilities](adjust-ngrx-accelerator.html)
-* [Update package imports for PrimeNG theming](update-primeng-package.html)
-* [Update package imports for style utilities](update-style-package.html)
-* [Migrate to OnecxTranslateLoader translation mechanism](migrate-to-onecx-translate-loader.html)
-* [Use updated ObjectDetailItem interface for PageHeaderComponent](use-new-object-detail-item-interface.html)
-* [Be aware of the PortalDialogService signature changes](portal-dialog-service-signature-changes.html)
-* [Leverage Angular guards](updated-guards-usage.html)
-
-Migrate to <code>OnecxTranslateLoader</code>
-====================
-In v7, the translation loading mechanism in `@onecx/angular-utils` has been refactored.
-
-The following items have been **removed**:
-
-* `AsyncTranslateLoader` class
-* `createTranslateLoader` function
-
-The following item has been **added** and must now be used for translation:
-
-* `OnecxTranslateLoader` class
-
-All applications need to migrate to this new loader and the new way of providing `TranslateService`. Please follow the steps below to update your application.
-
-## [](#%5Frequired%5Fmigration%5Fsteps)Required migration steps
-
-* Remove all imports and usages of:  
-   * `AsyncTranslateLoader`  
-   * `createTranslateLoader`
-* Update `module.ts` to provide translation using the new mechanism
-* Replace existing loader configuration with `OnecxTranslateLoader`
-
-## [](#%5Fprovide%5Ftranslation%5Fusing%5Fonecxtranslateloader)Provide translation using `OnecxTranslateLoader`
-
-With the removal of `createTranslateLoader` and `AsyncTranslateLoader`, translation loading is handled through `provideTranslateService()` from `@ngx-translate/core`, combined with the `OnecxTranslateLoader`. Please change the way your application is providing translation loader in `module.ts` file.
-
-### [](#%5Fbefore)Before
-
-Previously, translation was provided using factory-based loader:
-
-```ts
-@NgModule({
-  declarations: [AppEntrypointComponent],
-  imports: [
-    ...
-    TranslateModule.forRoot({
-      isolate: true,
-      loader: { provide: TranslateLoader, useFactory: createTranslateLoader, deps: [HttpClient] },
-      missingTranslationHandler: {
-        provide: MissingTranslationHandler,
-        useClass: AngularAcceleratorMissingTranslationHandler
-      }
-    })
-    ...
-  ],
-  providers: [
-    ...
-  ]
-})
-```
-
-### [](#%5Fafter)After
-
-Now you must use `provideTranslateService()` and configure `OnecxTranslateLoader` via `provideTranslateLoader()`:
-
-```ts
-@NgModule({
-  declarations: [AppEntrypointComponent],
-  imports: [
-    ...
-  ],
-  providers: [
-    ...
-    provideTranslateService({
-      defaultLanguage: 'en',
-      loader: provideTranslateLoader(OnecxTranslateLoader),
-      missingTranslationHandler: provideMissingTranslationHandler(MultiLanguageMissingTranslationHandler)
-    }),
-    ...
-  ]
-})
-```
-
-## [](#%5Fprovide%5Ftranslation%5Fusing%5Fprovidetranslatetestingservice%5Fin%5Ftest%5Ffiles)Provide translation using `provideTranslateTestingService()` in test files
-
-Test files must no longer provide translations using `createTranslateLoader` and `TranslateLoader`. Use `provideTranslateTestingService()` from `@onecx/angular-testing` instead.
-
-### [](#%5Fbefore%5F2)Before
-
-Previously, translation was provided using `createTranslateLoader` and `TranslateLoader`:
-
-```ts
-beforeEach(waitForAsync(() => {
-  TestBed.configureTestingModule({
-    imports: [
-      ...
-      TranslateModule.forRoot({
-        loader: { provide: TranslateLoader, useFactory: createTranslateLoader, deps: [HttpClient] }
-      })
-      ...
-    ],
-    providers: [
-      ...
-    ]
-  })
-}))
-```
-
-or `TranslateTestingModule.withTranslations()`:
-
-```ts
-beforeEach(waitForAsync(() => {
-  TestBed.configureTestingModule({
-    imports: [
-      ...
-      TranslateTestingModule.withTranslations({
-          de: require('src/assets/i18n/de.json'),
-          en: require('src/assets/i18n/en.json')
-        }).withDefaultLanguage('en')
-      ...
-    ],
-    providers: [
-      ...
-    ]
-  })
-}))
-```
-
-### [](#%5Fafter%5F2)After
-
-Right now we want to have one version using `provideTranslateTestingService()`:
-
-```ts
-beforeEach(waitForAsync(() => {
-  TestBed.configureTestingModule({
-    imports: [
-      ...
-    ],
-    providers: [
-      ...
-      provideTranslateTestingService({
-        de: require('src/assets/i18n/de.json'),
-        en: require('src/assets/i18n/en.json')
-      })
-      ...
-    ]
-  })
-
-  const translate = TestBed.inject(TranslateService)
-  translate.setFallbackLang('en')
-}))
-```
-
-## [](#%5Fupdate%5Fapp%5Fcomponent%5Fts%5Finjection%5Fto%5Fdi%5Fpattern%5Frecommended)Update `app.component.ts` injection to DI pattern (Recommended)
-
-`TranslateService` should no longer be injected via constructor. The recommended way is using Angular’s `inject()` function.
-
-Injection Example 
-
-Before
-
-```ts
-import { Component} from '@angular/core'
-import { TranslateService } from '@ngx-translate/core'
-import { PrimeNG } from 'primeng/config'
-import { UserService } from '@onecx/angular-integration-interface'
-
-@Component({
-  standalone: false,
-  selector: 'ocx-shell-root',
-  templateUrl: './app.component.html'
-})
-export class AppComponent implements OnInit {
-  title = 'shell'
-
-  constructor(
-    private readonly translateService: TranslateService,
-    private readonly config: PrimeNG,
-    private readonly userService: UserService
-  ) {}
-
-  ...
-}
-```
-
-After
-
-```ts
-import { Component, inject } from '@angular/core'
-import { TranslateService } from '@ngx-translate/core'
-import { PrimeNG } from 'primeng/config'
-import { UserService } from '@onecx/angular-integration-interface'
-
-@Component({
-  standalone: false,
-  selector: 'ocx-shell-root',
-  templateUrl: './app.component.html'
-})
-export class AppComponent implements OnInit {
-  title = 'shell'
-
-  private readonly translateService: TranslateService = inject(TranslateService)
-  private readonly config: PrimeNG = inject(PrimeNG)
-  private readonly userService: UserService = inject(UserService)
-
-  ...
-}
-```
-
-PortalDialogService Signature Changes
-====================
-In version 7, updates in the PrimeNG Dynamic Dialog API (introduced in PrimeNG 20) required changes to the `PortalDialogService` method signatures.
-
-## [](#%5Fsummary%5Fof%5Fchanges)Summary of Changes
-
-* The return type of `openDialog<T>` changed from: `Observable<DialogState<T>>` to `Observable<DialogState<T> | null>`
-
-## [](#%5Fupdate%5Fyour%5Fapplication)Update Your Application
-
-* Adjust your handling of `openDialog()` results. Since the method may now return `Observable<null>`, your code must handle the case where a dialog cannot be created.
-
-| |  If openDialog() returns Observable<null>, the dialog creation has failed. Check the browser console for PortalDialogService warnings or errors. |
-| -------------------------------------------------------------------------------------------------------------------------------------------------- |
-
-Remove <code>keycloak-js</code> from your application
-====================
-The `keycloak-js` dependency in `@onecx/angular-auth` has been marked as **optional**. This means:
-
-* The Onecx Shell application **still requires** `keycloak-js`.
-* Other applications **should remove it** unless they directly use Keycloak inside the app.
-
-## [](#%5Funinstall%5Fkeycloak%5Fjs)Uninstall `keycloak-js`
-
-Run the following command in your application project:
-
-```bash
-npm uninstall keycloak-js
-```
-
-## [](#%5Fverify%5Fthat%5Fyour%5Fapp%5Fworks%5Fwithout%5Fkeycloak%5Fjs)Verify That Your App Works Without `keycloak-js`
-
-After uninstalling, check whether your app throws the following error in the browser console:
-
-```console
-Keycloak initialization failed! Could not load keycloak-js library which is required in the current environment.
-```
-
-If you see this error, your application **still needs `keycloak-js`**, and you must reinstall it.
-
-Remove @onecx/shell-core
-====================
-In version 7 of the libraries, the `@onecx/shell-core` package has been removed. Shell layout components and `WorkspaceConfigBffService` have been moved to the `shell-ui` application. All `@onecx/shell-core` imports and any related usage must be removed from your application.
-
-**Actions**
-
-* Uninstall the deprecated package:
-
-```bash
-npm uninstall --save @onecx/shell-core
-```
-
-* Remove all imports and usage from the project
-
-| |  The moved components and services are now provided directly by the shell‑ui application and should be consumed from there. |
-| ----------------------------------------------------------------------------------------------------------------------------- |
-
-Upgrade NX Application to Angular 20
-====================
-This guide describes how to upgrade an NX-based OneCX application to Angular 20\. Complete the pre-migration steps from the main migration guide before you continue.
-
-## [](#%5Fupdate%5Fonecxnx%5Fplugin)Update @onecx/nx-plugin
-
-Update `@onecx/nx-plugin` to latest 7.x.y available.
-
-```bash
-npm install @onecx/nx-plugin@^7
-```
-
-## [](#%5Fupdate%5Fnx%5Fpackages)Update NX Packages
-
-Update the Angular and NX packages in your workspace by running:
-
-```bash
-nx migrate 22.6.4 --interactive
-```
-
-This command prompts you to apply updates for each major version of Angular and TypeScript. Apply all proposed updates up to Angular 20.3 and TypeScript 5.9.
-
-For details on NX / Angular compatibility, refer to the [Angular NX Version Matrix](https://nx.dev/docs/technologies/angular/guides/angular-nx-version-matrix).
-
-For details on `nx migrate`, refer to the official documentation: [NX Migrate Documentation](https://nx.dev/docs/guides/tips-n-tricks/advanced-update).
-
-## [](#%5Fupdate%5Fpackage%5Fversions%5Fin%5Fpackage%5Fjson)Update Package Versions in package.json
-
-1. After running the migration command, update the remaining packages manually. Update all `@onecx/*` packages to latest available `7.x.y` version.  
-Example:  
-```json  
-npm install @onecx/<package-name>@^7  
-```
-2. Update the packages listed here to the specified versions: [Required Package Updates](update-v7-packages.html).
-3. After updating `package.json`, run `npm install` to install the new versions. If you see peer dependency errors, update the affected packages to compatible versions.
-
-| |  If you still see dependency conflicts that reference old versions, reinstall dependencies from scratch: rm -rf node\_modules package-lock.json .angular dist \~/.angular/cache && npm cache clean --force && npm install |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-
-| |  Make sure to migrate the updated packages and resolve any breaking changes. Refer to the official documentation of each package for migration guides and instructions. |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-
-## [](#%5Frun%5Fnx%5Fmigration)Run NX Migration
-
-After updating the package versions, run the following command to apply the generated migrations:
-
-```bash
-nx migrate --run-migrations
-```
-
-After this step, proceed with the remaining post-migration steps.
-
-## [](#%5Fcleanup%5Fmigration%5Fdependencies)Cleanup Migration Dependencies
-
-After completing all migration steps, remove migration-only dependencies that are no longer required:
-
-```bash
-npm uninstall @onecx/nx-migration-utils @nx/devkit
-```
-
-Update package imports for PrimeNG theming
-====================
-In version 7, the PrimeNG theming utilities have been moved to a separate subpackage:`@onecx/angular-utils/theme/primeng` within the `@onecx/angular-utils` library.
-
-## [](#%5Fupdate%5Fimport%5Fpath)Update import path
-
-Please update all imports related to PrimeNG theming utilities to use the new package.
-
-Before
-
-```typescript
-import { provideThemeConfig } from '@onecx/angular-utils'
-```
-
-After
-
-```typescript
-import { provideThemeConfig } from '@onecx/angular-utils/theme/primeng'
-```
-
-## [](#%5Fprimeng%5Fsubpackage%5Fpublic%5Fapi%5Fcontents)PrimeNG subpackage public API contents
-
-### [](#%5Fclasses)Classes
-
-* `CustomUseStyle`
-* `ThemeConfigService`
-
-### [](#%5Ffunctions)Functions
-
-* `adjustColor`
-* `colorDelta`
-* `createPalette`
-* `normalizeKeys`
-* `provideThemeConfig`
-* `provideThemeConfigService`
-
-### [](#%5Fconstants)Constants
-
-* `CustomPreset`
-* `standardColorAdjustment`
-
-### [](#%5Finjection%5Ftokens)Injection Tokens
-
-* `IS_ADVANCED_THEMING`
-* `THEME_OVERRIDES`
-
-### [](#%5Finterfaces)Interfaces
-
-* `ColorAdjustment`
-* `ThemeConfigProviderOptions`
-
-### [](#%5Ftypes)Types
-
-* `ThemeOverrides`
-
-Update package imports for style utilities
-====================
-In version 7, the style utilities have been moved to a separate subpackage:`@onecx/angular-utils/style` within the `@onecx/angular-utils` library.
-
-## [](#%5Fupdate%5Fimport%5Fpath)Update import path
-
-Please update all imports related to micro-frontend and remote component style utilities to use the new package.
-
-Before
-
-```typescript
-import { updateStylesForMfeChange } from '@onecx/angular-utils'
-```
-
-After
-
-```typescript
-import { updateStylesForMfeChange } from '@onecx/angular-utils/style'
-```
-
-## [](#%5Fstyle%5Fsubpackage%5Fpublic%5Fapi%5Fcontents)Style subpackage public API contents
-
-### [](#%5Ffunctions)Functions
-
-* `addStyleToHead`
-* `createApplicationScopedCss`
-* `createCssRequestHeaders`
-* `createStyleUsedByMfeRc`
-* `fetchAppCss`
-* `getAllStylesUsedByKey`
-* `getAppStyleByScope`
-* `getStyleUsageCount`
-* `getStyleUsageCountForRc`
-* `isResponseValidCss`
-* `isStyleUsedByMfe`
-* `removeAllMfeUsagesFromStyles`
-* `removeAllRcUsagesFromStyles`
-* `removeMfeUsageFromStyle`
-* `removeRcUsageFromStyle`
-* `replaceRootAndHtmlWithScope`
-* `replaceRootWithScope`
-* `replaceStyleContent`
-* `slotNameToPropertyName`
-* `updateStylesForMfeChange`
-* `updateStylesForRcCreation`
-* `useStyleForMfe`
-* `useStyleForRc`
-
-### [](#%5Fconstants)Constants
-
-* `dataAppStylesAttribute`
-* `dataAppStylesKey`
-* `dataMfeStylesAttribute`
-* `dataMfeStylesKey`
-* `dataRcStylesAttribute`
-* `dataRcStylesKey`
-* `dataRcStylesStart`
-* `dataShellStylesAttribute`
-* `dataShellStylesKey`
-
-Required Package Updates
-====================
-If the following packages are used in your project, update them to ensure compatibility with Angular 20:
-
-| Package                               | Required Version | Notes                                                            |
-| ------------------------------------- | ---------------- | ---------------------------------------------------------------- |
-| @onecx/\*                             | ^7.x.y           | Update to the latest 7.x.y version available.                    |
-| @ngrx/\*                              | ^20.x.y          | Update to the latest Angular 20 compatible version.              |
-| @ngx-translate/core                   | ^17.0.0          | Updated for Angular 20 compatibility                             |
-| @ngx-translate/http-loader            | ^17.0.0          | Compatible with @ngx-translate/core v17                          |
-| @primeng                              | ^20.3.0          | Updated for Angular 20 compatibility                             |
-| primeicons                            | ^7.0.0           | Updated for Angular 20 compatibility                             |
-| primeflex                             | ^4.0.0           | Updated for Angular 20 compatibility                             |
-| @primeng/themes                       | ^20.0.0          | Updated for Angular 20 compatibility                             |
-| ngrx-store-localstorage               | ^20.0.0          | Updated for Angular 20 compatibility                             |
-| zod                                   | ^4.0.0           | Updated for Angular 20 and @onecx/ngrx-accelerator compatibility |
-| @angular-architects/module-federation | ^20.0.0          | Updated for Angular 20 compatibility                             |
-| ngx-build-plus                        | ^20.0.0          | Angular 20 compatible version                                    |
-
-## [](#installation-commands)Installation Commands
-
-Run this command to update the supporting packages:
-
-```bash
-npm install @ngx-translate/core@^17.0.0 \
-  @ngx-translate/http-loader@^17.0.0 \
-  primeng@^20.3.0 \
-  primeicons@^7.0.0 \
-  primeflex@^4.0.0 \
-  @primeng/themes@^20.0.0 \
-  ngrx-store-localstorage@^20.0.0 \
-  ngx-build-plus@^20.0.0 \
-
-npm install @ngrx/<package-name>@^20
-
-npm install @onecx/<package-name>@^7
-```
-
-Leverage Angular Guards
-====================
-In v7, Angular 20–based applications can fully use Angular’s built‑in guards. OneCx supports the following guard types:
-
-* `canActivate`
-* `canDeactivate`
-* `canActivateChild`
-
-When configuring guards in your routes, make sure that you do **not** use deprecated string‑based guards or any non‑function values. These will be **filtered out automatically** and therefore ignored by the routing system.
-
-String guard example (deprecated)
-
-```typescript
-...
-canActivate: ['canActivateName']  // ❌ deprecated string guard
-...
-```
-
-Updated ObjectDetailItem interface for PageHeaderComponent
-====================
-In version 7, the `PageHeaderComponent` input `objectDetails` uses an updated `ObjectDetailItem` interface.
-
-The following fields in `ObjectDetailItem` have changed:
-
-* `labelTooltip` (string) → `labelTooltipKey` (TranslationKey)
-* `valueTooltip` (string) → `valueTooltipKey` (TranslationKey)
-* `actionItemTooltip` (string) → `actionItemTooltipKey` (TranslationKey)
-* `actionItemAriaLabelKey` (string) → now of type `TranslationKey`
-
-If your application passes data to `objectDetails`, update these fields accordingly to match the new interface.
 
 Set shareScope values in Helm
 ====================
