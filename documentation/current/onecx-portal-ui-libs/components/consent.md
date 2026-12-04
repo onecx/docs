@@ -48,15 +48,16 @@ The component supports two projection areas:
 ## [](#inputs)Inputs
 
 __Table 1\. Consent inputs__
-| Input name   | Type                | Default               | Description                                                                                                 |
-| ------------ | ------------------- | --------------------- | ----------------------------------------------------------------------------------------------------------- |
-| url          | string              | \-                    | **Required.** Target URL that the gated content will contact (used for display and consent matching).       |
-| purpose      | string \| undefined | \-                    | Optional scope for consent (e.g. maps, analytics). When set, consent is stored/matched as <url>::<purpose>. |
-| titleKey     | string              | OCX\_CONSENT.TITLE    | Translation key for the consent title.                                                                      |
-| messageKey   | string              | OCX\_CONSENT.MESSAGE  | Translation key for the consent message (receives { url }).                                                 |
-| agreeKey     | string              | OCX\_CONSENT.AGREE    | Translation key for the agree button.                                                                       |
-| withdrawKey  | string              | OCX\_CONSENT.WITHDRAW | Translation key for the withdraw button.                                                                    |
-| showWithdraw | boolean             | false                 | When enabled, shows a withdraw button that removes the stored consent.                                      |
+| Input name        | Type                | Default               | Description                                                                                                             |
+| ----------------- | ------------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| url               | string              | \-                    | **Required.** Target URL that the gated content will contact (used for display and consent matching).                   |
+| purpose           | string \| undefined | \-                    | Optional scope for consent (e.g. maps, analytics). When set, consent is stored/matched as <url>::<purpose>.             |
+| titleKey          | string              | OCX\_CONSENT.TITLE    | Translation key for the consent title.                                                                                  |
+| titleHeadingLevel | number              | 2                     | Heading level (1-6, aria-level) of the consent title. The page header renders the level 1 heading, so the default is 2. |
+| messageKey        | string              | OCX\_CONSENT.MESSAGE  | Translation key for the consent message (receives { url }).                                                             |
+| agreeKey          | string              | OCX\_CONSENT.AGREE    | Translation key for the agree button.                                                                                   |
+| withdrawKey       | string              | OCX\_CONSENT.WITHDRAW | Translation key for the withdraw button.                                                                                |
+| showWithdraw      | boolean             | false                 | When enabled, shows a withdraw button that removes the stored consent.                                                  |
 
 ## [](#outputs)Outputs
 

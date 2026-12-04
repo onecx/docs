@@ -26,6 +26,10 @@ Otherwise the title is rendered as plain text in a `<span>`, so no focusable ele
 | |  Earlier versions rendered the title as <a> inside .item-name. Tests or page objects that used the selector .item-name a must switch to button\[name=data-grid-item-title-button\]. |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 
+#### [](#data-list-grid-a11y-grid-title-heading)Item title heading
+
+In both the grid and the list layout the default item title is wrapped in a native heading element (`<h1>`–`<h6>`) so screen readers expose the item title in the document outline. The heading level is set by the `itemTitleHeadingLevel` input, which is clamped to 1–6 and defaults to `2`, because the page header renders the level 1 heading. Set it to match the heading that surrounds the data view: a data view placed inside a titled `ocx-content` card renders its own section heading, so give the item titles a deeper level than that heading. The input is forwarded by `ocx-data-view` and `ocx-interactive-data-view`, so it can be set on either wrapper. No heading element is rendered when the resolved title is empty or `titleLineId` is not set.
+
 ### [](#data-list-grid-a11y-list-values)List item values
 
 In the list layout the column values of an item are rendered as a description list: one `<dl>` per item, with a `<div>` per column that contains a `<dt>` (translated column name) and a `<dd>` (value). Screen readers announce each value together with its column name. The deferred-loading placeholder is hidden from assistive technology (`aria-hidden="true"`) so it does not break the `list`/`listitem` structure.
