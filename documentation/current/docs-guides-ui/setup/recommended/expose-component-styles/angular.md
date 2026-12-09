@@ -4,7 +4,9 @@ This page covers exposing an Angular application’s and its OneCX libraries' st
 
 ## [](#angular-expose-app-styles)Expose App styles.css
 
-The application must expose its own `styles.css` in the build output. How this is done depends on the build tool used:
+The application must expose its own `styles.css` in the build output. How this is done depends on the build tool used (Nx or Angular CLI).
+
+With Nx, emit the application’s styles as the `styles` bundle:
 
 Nx (project.json)
 
@@ -22,21 +24,11 @@ Nx (project.json)
 }
 ```
 
-package.json
+Because the generated stylesheet filename normally includes a content hash, rename it to a stable `styles.css` after the build.
 
-```json
-{
-  ...
-  "scripts": {
-    "postbuild": "mv \"$(find dist/my-project-name -maxdepth 1 -type f -name 'styles.*.css' | head -n 1)\" dist/my-project-name/styles.css",
-  }
-  ...
-}
-```
+With Nx, adjust the build command to copy the generated file:
 
-Because the generated stylesheet filename normally includes a content hash, adjust the build command to rename it to a stable `styles.css`:
-
-package.json build output
+Nx (package.json)
 
 ```json
 {
@@ -45,6 +37,20 @@ package.json build output
     ...
     "build": "nx build && cp dist/my-project-name/styles.*.css dist/my-project-name/styles.css",
     ...
+  }
+  ...
+}
+```
+
+With the Angular CLI, add a `postbuild` script that renames the generated file:
+
+Angular CLI (package.json)
+
+```json
+{
+  ...
+  "scripts": {
+    "postbuild": "mv \"$(find dist/my-project-name -maxdepth 1 -type f -name 'styles.*.css' | head -n 1)\" dist/my-project-name/styles.css"
   }
   ...
 }

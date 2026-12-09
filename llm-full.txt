@@ -1400,6 +1400,290 @@ We recommend exploring the following resources to deepen your understanding of O
 * The [OneCX Local Environment](../onecx-local-env/index.html) provides comprehensive instructions on setting up and using the local development environment, including how to run, debug, and test OneCX applications and services.
 * The [OneCX App Generator](../onecx-nx-plugins/index.html) is a powerful tool to scaffold new OneCX applications and services quickly. It helps you to create the necessary project structure, configuration files, and boilerplate code for your microfrontends and microservices, following OneCX best practices.
 
+OneCX API Guidelines
+====================
+## [](#introduction)Introduction
+
+This document defines the standards and best practices for designing REST APIs using OpenAPI specifications. It ensures consistency, maintainability, and clarity across all OneCX applications. However, they may not cover every possible use case or technical scenario.
+
+## [](#general-principles)General Principles
+
+* Follow an API-first approach: design OpenAPI spec before implementation.
+* Use consistent naming and DTO patterns.
+* Prefer plural nouns for resource names.
+* Use standard HTTP methods: GET, POST, PUT, PATCH, DELETE.
+* Define your objects in the schemas tab and use references to them in your endpoint definitions.
+* Avoid code duplication, if possible reuse objects.
+* Avoid the use of quotation marks for tags, descriptions etc. if not really needed.
+
+## [](#api-versioning)API Versioning
+
+* Use versioning in the URL path: `/v1`, `/v2`, etc.
+* For internal APIs use `/internal/`.
+* Make sure to include the version into the name of your OpenAPI file e.g. `hello-world-v1.yaml`.
+* Use the `version` tag at the top of your OpenAPI file to set the version.
+
+## [](#resource-naming)Resource Naming
+
+* Use **plural** form of entity names: `/themes`, `/users`.
+* Use up to 2 path parameters. If more are needed, use the request body.
+
+## [](#mandatory-schema-fields)Mandatory Schema Fields
+
+### [](#general)General
+
+| title       | {applicationName} {external \| internal} service {version}Example: onecx-help external service V1 |
+| ----------- | ------------------------------------------------------------------------------------------------- |
+| description | Short description of the purpose of this API and which entities are targeted.                     |
+| version     | Version of the OpenAPI fileExample: 1.0.0                                                         |
+| servers     | {url}:{port} of the application                                                                   |
+| tags        | List all used tags like this \- name: {tagName}   description: short description of the purpose   |
+| paths       | Endpoint definitions                                                                              |
+| schemas     | Object definitions                                                                                |
+
+Example using mandatory schema fields 
+
+```yml
+openapi: 3.0.3
+info:
+  title: onecx-hello-world external service V1
+  description: This API provides endpoints for managing Hello World.
+  version: 1.0.0
+servers:
+  - url: "http://onecx-hello-world:8080"
+tags:
+  - name: helloV1
+    description: Managing Hello
+  - name: worldV1
+    description: Managing World
+```
+
+### [](#endpoints)Endpoints
+
+| tags        | Use camel case for all tags like {tagName}                             |
+| ----------- | ---------------------------------------------------------------------- |
+| description | Description of the purpose of this endpoint.                           |
+| operationId | Name of the generated Java method.                                     |
+| requestBody | Definition of the required object and content-type. Not needed for GET |
+| responses   | Possible response-codes including description and object definitions.  |
+
+For response description please use the following pattern: `{Resource} {operation} {status}`
+
+Examples
+
+Theme created successfully.  
+Theme not found.
+
+## [](#dto-naming-convention)DTO Naming Convention
+
+| |  Use the following conventions for the naming of responses and request bodies for **all** HTTP Methods. |
+| --------------------------------------------------------------------------------------------------------- |
+
+```yml
+<Get|Create|Update|Patch|Search><ResourceName><Request|Response>
+```
+
+Examples
+
+CreateThemeRequest  
+GetUserResponse
+
+| |  Do not include the suffix DTO in your object names. This should and will be added by the generator. If you plan to just return a sub-set of a resource, e.g. as result of an /search endpoint, name your object with the suffix Abstract. Like this for example: ThemeAbstract. |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+
+## [](#http-methods)HTTP Methods
+
+### [](#get)GET
+
+```yml
+GET /{apiVersion}/{resources}/{id}
+```
+
+* No request body.
+* Returns `200 OK` with list or single resource.
+* Returns `404 NOT FOUND` if entity does not exist.
+* Include the actual response resource inside the `resource` field.
+
+Example
+
+```yml
+  GetThemeResponse:
+   required:
+    - resource
+   type: object
+   properties:
+    resource:
+     $ref: '#/components/schemas/Theme'
+```
+
+| |  Return a full set of business and technical related fields. Make sure to include the modificationCount field to make updates possible. |
+| ----------------------------------------------------------------------------------------------------------------------------------------- |
+
+### [](#post)POST
+
+```yml
+POST /{apiVersion}/{resources}
+POST /{apiVersion}/{resources}/search
+```
+
+* Used for creation, search, or import.
+* Returns `201 CREATED`. Optional with location header or created resource as response.
+* Returns `400 BAD REQUEST` for invalid input or constraint violations.
+
+#### [](#search)Search
+
+* To support pagination include the following mandatory criteria:
+
+```yml
+    pageNumber:
+      format: int32
+      description: The number of page.
+      default: 0
+      type: integer
+    pageSize:
+      format: int32
+      description: The size of page
+      default: 100
+      maximum: 1000
+      type: integer
+```
+
+and the following fields in the response:
+
+```yml
+    stream:
+      type: array
+      items:
+       $ref: '#/components/schemas/ThemeAbstract'
+    totalElements:
+      format: int64
+      description: The total elements in the resource.
+      type: integer
+    number:
+      format: int32
+      type: integer
+    size:
+      format: int32
+      type: integer
+    totalPages:
+      format: int64
+      type: integer
+```
+
+| |  Return abstracts in your page result with a minimum set of needed fields to reduce the amount of transfered data. |
+| -------------------------------------------------------------------------------------------------------------------- |
+
+### [](#put)PUT
+
+```yml
+PUT /{apiVersion}/{resources}/{id}
+```
+
+* Full update of business entity.
+* Returns `200 OK`. Optional with updated resource as response.
+* Returns `400 BAD REQUEST` if the request fails (e.g. constraint violation)
+* Returns `404 NOT FOUND` if the targeted entity is not found.
+* Include the actual response resource inside the `resource` field.
+
+Example
+
+```yml
+   UpdateThemeResponse:
+   type: object
+   properties:
+    resource:
+     $ref: '#/components/schemas/Theme'
+```
+
+| |  Make sure to include the full business entity and the most recent modificationCount retrieved by the previous GET request to avoid optimisticlock exceptions. |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+
+### [](#patch)PATCH
+
+```yml
+PATCH /{apiVersion}/{resources}/{id}
+```
+
+* Partial update of resource.
+* Returns `200 OK`. Optional with updated resource as response.
+* Returns `400 BAD REQUEST` or `404 NOT FOUND`.
+
+### [](#delete)DELETE
+
+```yml
+DELETE /{apiVersion}/{resources}/{id}
+```
+
+* Idempotent deletion.
+* Returns `204 NO CONTENT`.
+* Returns `400 BAD REQUEST` for constraint violations.
+
+## [](#error-handling)Error Handling
+
+Use `ProblemDetailResponse` as defined in [RFC 7807](https://datatracker.ietf.org) for `400`.
+
+ProblemDetailResponse 
+
+```YML
+    ProblemDetailResponse:
+      type: object
+      properties:
+        errorCode:
+          type: string
+        detail:
+          type: string
+        params:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProblemDetailParam'
+        invalidParams:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProblemDetailInvalidParam'
+    ProblemDetailParam:
+      type: object
+      properties:
+        key:
+          type: string
+        value:
+          type: string
+    ProblemDetailInvalidParam:
+      type: object
+      properties:
+        name:
+          type: string
+        message:
+          type: string
+```
+
+ProblemDetailResponse Example 
+
+```YML
+      responses:
+        200:
+          description: ExampleResource updated successfully
+        400:
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetailResponse'
+```
+
+| |  Do not include 401, 403, 500 errors in OpenAPI files. 401, 403 and 500 are handled by the framework. |
+| ------------------------------------------------------------------------------------------------------- |
+
+## [](#code-style)Code Style
+
+* Order endpoints this way: GET, POST, PUT, PATCH, DELETE.
+* Use a consistent way of indentations.
+* Use camelCase for `tag` and `operationId`.
+* Use PascalCase for object names.
+
+## [](#examples)Examples
+
+Take a look at the OpenAPI files of our official OneCX applications:<https://github.com/onecx>
+
 AI: Work with Agents
 ====================
 This page provides an overview of AI agents, their benefits, and how to set them up for your projects.
@@ -1772,290 +2056,6 @@ sudo update-ca-certificates
 
 | |  If You Still face the same issue & your are using WSL, Add Mcp Server in Remote Workspace. |
 | --------------------------------------------------------------------------------------------- |
-
-OneCX API Guidelines
-====================
-## [](#introduction)Introduction
-
-This document defines the standards and best practices for designing REST APIs using OpenAPI specifications. It ensures consistency, maintainability, and clarity across all OneCX applications. However, they may not cover every possible use case or technical scenario.
-
-## [](#general-principles)General Principles
-
-* Follow an API-first approach: design OpenAPI spec before implementation.
-* Use consistent naming and DTO patterns.
-* Prefer plural nouns for resource names.
-* Use standard HTTP methods: GET, POST, PUT, PATCH, DELETE.
-* Define your objects in the schemas tab and use references to them in your endpoint definitions.
-* Avoid code duplication, if possible reuse objects.
-* Avoid the use of quotation marks for tags, descriptions etc. if not really needed.
-
-## [](#api-versioning)API Versioning
-
-* Use versioning in the URL path: `/v1`, `/v2`, etc.
-* For internal APIs use `/internal/`.
-* Make sure to include the version into the name of your OpenAPI file e.g. `hello-world-v1.yaml`.
-* Use the `version` tag at the top of your OpenAPI file to set the version.
-
-## [](#resource-naming)Resource Naming
-
-* Use **plural** form of entity names: `/themes`, `/users`.
-* Use up to 2 path parameters. If more are needed, use the request body.
-
-## [](#mandatory-schema-fields)Mandatory Schema Fields
-
-### [](#general)General
-
-| title       | {applicationName} {external \| internal} service {version}Example: onecx-help external service V1 |
-| ----------- | ------------------------------------------------------------------------------------------------- |
-| description | Short description of the purpose of this API and which entities are targeted.                     |
-| version     | Version of the OpenAPI fileExample: 1.0.0                                                         |
-| servers     | {url}:{port} of the application                                                                   |
-| tags        | List all used tags like this \- name: {tagName}   description: short description of the purpose   |
-| paths       | Endpoint definitions                                                                              |
-| schemas     | Object definitions                                                                                |
-
-Example using mandatory schema fields 
-
-```yml
-openapi: 3.0.3
-info:
-  title: onecx-hello-world external service V1
-  description: This API provides endpoints for managing Hello World.
-  version: 1.0.0
-servers:
-  - url: "http://onecx-hello-world:8080"
-tags:
-  - name: helloV1
-    description: Managing Hello
-  - name: worldV1
-    description: Managing World
-```
-
-### [](#endpoints)Endpoints
-
-| tags        | Use camel case for all tags like {tagName}                             |
-| ----------- | ---------------------------------------------------------------------- |
-| description | Description of the purpose of this endpoint.                           |
-| operationId | Name of the generated Java method.                                     |
-| requestBody | Definition of the required object and content-type. Not needed for GET |
-| responses   | Possible response-codes including description and object definitions.  |
-
-For response description please use the following pattern: `{Resource} {operation} {status}`
-
-Examples
-
-Theme created successfully.  
-Theme not found.
-
-## [](#dto-naming-convention)DTO Naming Convention
-
-| |  Use the following conventions for the naming of responses and request bodies for **all** HTTP Methods. |
-| --------------------------------------------------------------------------------------------------------- |
-
-```yml
-<Get|Create|Update|Patch|Search><ResourceName><Request|Response>
-```
-
-Examples
-
-CreateThemeRequest  
-GetUserResponse
-
-| |  Do not include the suffix DTO in your object names. This should and will be added by the generator. If you plan to just return a sub-set of a resource, e.g. as result of an /search endpoint, name your object with the suffix Abstract. Like this for example: ThemeAbstract. |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-
-## [](#http-methods)HTTP Methods
-
-### [](#get)GET
-
-```yml
-GET /{apiVersion}/{resources}/{id}
-```
-
-* No request body.
-* Returns `200 OK` with list or single resource.
-* Returns `404 NOT FOUND` if entity does not exist.
-* Include the actual response resource inside the `resource` field.
-
-Example
-
-```yml
-  GetThemeResponse:
-   required:
-    - resource
-   type: object
-   properties:
-    resource:
-     $ref: '#/components/schemas/Theme'
-```
-
-| |  Return a full set of business and technical related fields. Make sure to include the modificationCount field to make updates possible. |
-| ----------------------------------------------------------------------------------------------------------------------------------------- |
-
-### [](#post)POST
-
-```yml
-POST /{apiVersion}/{resources}
-POST /{apiVersion}/{resources}/search
-```
-
-* Used for creation, search, or import.
-* Returns `201 CREATED`. Optional with location header or created resource as response.
-* Returns `400 BAD REQUEST` for invalid input or constraint violations.
-
-#### [](#search)Search
-
-* To support pagination include the following mandatory criteria:
-
-```yml
-    pageNumber:
-      format: int32
-      description: The number of page.
-      default: 0
-      type: integer
-    pageSize:
-      format: int32
-      description: The size of page
-      default: 100
-      maximum: 1000
-      type: integer
-```
-
-and the following fields in the response:
-
-```yml
-    stream:
-      type: array
-      items:
-       $ref: '#/components/schemas/ThemeAbstract'
-    totalElements:
-      format: int64
-      description: The total elements in the resource.
-      type: integer
-    number:
-      format: int32
-      type: integer
-    size:
-      format: int32
-      type: integer
-    totalPages:
-      format: int64
-      type: integer
-```
-
-| |  Return abstracts in your page result with a minimum set of needed fields to reduce the amount of transfered data. |
-| -------------------------------------------------------------------------------------------------------------------- |
-
-### [](#put)PUT
-
-```yml
-PUT /{apiVersion}/{resources}/{id}
-```
-
-* Full update of business entity.
-* Returns `200 OK`. Optional with updated resource as response.
-* Returns `400 BAD REQUEST` if the request fails (e.g. constraint violation)
-* Returns `404 NOT FOUND` if the targeted entity is not found.
-* Include the actual response resource inside the `resource` field.
-
-Example
-
-```yml
-   UpdateThemeResponse:
-   type: object
-   properties:
-    resource:
-     $ref: '#/components/schemas/Theme'
-```
-
-| |  Make sure to include the full business entity and the most recent modificationCount retrieved by the previous GET request to avoid optimisticlock exceptions. |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-
-### [](#patch)PATCH
-
-```yml
-PATCH /{apiVersion}/{resources}/{id}
-```
-
-* Partial update of resource.
-* Returns `200 OK`. Optional with updated resource as response.
-* Returns `400 BAD REQUEST` or `404 NOT FOUND`.
-
-### [](#delete)DELETE
-
-```yml
-DELETE /{apiVersion}/{resources}/{id}
-```
-
-* Idempotent deletion.
-* Returns `204 NO CONTENT`.
-* Returns `400 BAD REQUEST` for constraint violations.
-
-## [](#error-handling)Error Handling
-
-Use `ProblemDetailResponse` as defined in [RFC 7807](https://datatracker.ietf.org) for `400`.
-
-ProblemDetailResponse 
-
-```YML
-    ProblemDetailResponse:
-      type: object
-      properties:
-        errorCode:
-          type: string
-        detail:
-          type: string
-        params:
-          type: array
-          items:
-            $ref: '#/components/schemas/ProblemDetailParam'
-        invalidParams:
-          type: array
-          items:
-            $ref: '#/components/schemas/ProblemDetailInvalidParam'
-    ProblemDetailParam:
-      type: object
-      properties:
-        key:
-          type: string
-        value:
-          type: string
-    ProblemDetailInvalidParam:
-      type: object
-      properties:
-        name:
-          type: string
-        message:
-          type: string
-```
-
-ProblemDetailResponse Example 
-
-```YML
-      responses:
-        200:
-          description: ExampleResource updated successfully
-        400:
-          description: Bad request
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetailResponse'
-```
-
-| |  Do not include 401, 403, 500 errors in OpenAPI files. 401, 403 and 500 are handled by the framework. |
-| ------------------------------------------------------------------------------------------------------- |
-
-## [](#code-style)Code Style
-
-* Order endpoints this way: GET, POST, PUT, PATCH, DELETE.
-* Use a consistent way of indentations.
-* Use camelCase for `tag` and `operationId`.
-* Use PascalCase for object names.
-
-## [](#examples)Examples
-
-Take a look at the OpenAPI files of our official OneCX applications:<https://github.com/onecx>
 
 OneCX Shell Integration
 ====================
@@ -10782,11 +10782,11 @@ An application integrated with OneCX still loads and runs even if its own or its
 
 Expose Library Assets
 ====================
-An application integrated with OneCX still loads and runs without exposing the assets of the OneCX libraries it depends on, but it behaves incorrectly: missing static assets (e.g. icons) shipped by those libraries. Because Micro Frontends are loaded relative to the shell rather than from their own origin, library assets need to be exposed through the application’s own build output using a dedicated mechanism, rather than assuming they’re resolvable from the library’s package location.
+An application integrated with OneCX still loads and runs without exposing the assets of the OneCX libraries it depends on, but it behaves incorrectly: missing static assets (e.g. translations or icons) shipped by those libraries. Because Micro Frontends are loaded relative to the shell rather than from their own origin, library assets need to be exposed through the application’s own build output using a dedicated mechanism, rather than assuming they’re resolvable from the library’s package location.
 
 ## [](#expose-library-assets-pages)Pages
 
-* [Angular Applications](expose-library-assets/angular.html) — exposing OneCX library assets via the `angular.json` or `project.json` build configuration.
+* [Angular Applications](expose-library-assets/angular.html) — exposing OneCX library assets via the `angular.json` or `project.json` build configuration, and the webpack `importMeta` setting needed to resolve their translations.
 * [React Applications](expose-library-assets/react.html) — what needs to be achieved for React applications.
 
 Recommended Setup
@@ -10948,6 +10948,8 @@ Content loading is triggered by route changes (for modules) or Slot Component di
 
 This method uses Web Components **Custom Elements** to register content, allowing multiple frameworks and Angular versions to coexist in the shell. It is the recommended approach; the alternative "Angular expose method" (exposing an `NgModule` directly) limits the whole platform to a single Angular version and is not recommended.
 
+With this method the application is bootstrapped through `@onecx/angular-webcomponents` (`bootstrapModule()` for the module approach, `bootstrapRemoteComponent()` for the component approach). This connects the application’s router to the shell’s router and shares NgZone and the Angular platform with the shell; an application bootstrapped any other way ends up with its router out of sync and is not OneCX-compatible.
+
 There are two ways to expose an Angular application depending on what needs to be loaded by the shell:
 
 * [Module Approach](expose-remote-module/module-approach.html) — expose a full Angular module, loaded on route activation.
@@ -10996,27 +10998,6 @@ const config = withModuleFederationPlugin({
 
 See [@onecx/react-webcomponents](../../react/libraries/react-webcomponents.html) for the full library reference, including routing helpers (`useAppHref`, `SyncedRouterProvider`) used once the app is loaded in the shell.
 
-Required Setup
-====================
-Required Setup covers the steps every application **must** complete to function in the OneCX shell at all. Skipping any of them results in a broken integration (the app fails to load, cannot route, or cannot authenticate), not merely a degraded one.
-
-This tier applies to both paths of building a OneCX UI:
-
-* **Migrating an existing app** — bring a vanilla Angular or React application up to this checklist. For the migration path itself, see [Migrate a vanilla Angular app to OneCX](../../migration/vanilla-to-onecx-angular.html), which cross-links back into these pages rather than restating their steps; the migration guide is Angular-specific and a React migration guide is not yet available.
-* **Creating a new app from scratch** — use this checklist as the target end-state for a freshly generated application.
-
-| |  If a step isn’t listed here, it belongs to a different tier. See [Recommended Setup](../recommended/index.html) for steps an app **should** complete to behave correctly, not just to run. An Optional tier (steps an app **may** adopt with no correctness impact if skipped) is planned alongside this Required tier as part of the same three-tier Setup structure. |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-
-## [](#required-setup-pages)Pages
-
-* [Platform & Package Compatibility Requirements](platform-package-compatibility.html) — the Angular and React version, package-version, and package-sharing constraints an app must satisfy to be compatible with the shell.
-* [Expose a Remote Module](expose-remote-module.html) — how to expose an application’s module or component via Module Federation so the shell can load it.  
-   * [Module Approach](expose-remote-module/module-approach.html)  
-   * [Component Approach](expose-remote-module/component-approach.html)
-* [Configure Remote Package Sharing](configure-remote-package-sharing.html) — how to assign the app and its shared dependencies to the correct Module Federation share scope.
-* [Configure Authentication](configure-authentication.html) — how to ensure requests carry the shell’s authentication header.
-
 Platform &amp; Package Compatibility Requirements
 ====================
 Before an application can be loaded by the OneCX shell, it must satisfy a baseline of platform and package compatibility constraints.
@@ -11026,6 +11007,7 @@ Before an application can be loaded by the OneCX shell, it must satisfy a baseli
 The application’s Angular version must be equal to or lower than the version used by the shell (or, for shell-loaded technology preloaders, the respective preloader).
 
 * Check the shell version and ensure the app uses an equal or lower Angular version. See [Shell Version Information](../../../onecx-shell-ui/onecx-shell-ui-docs.html#shell-version-information) for how to check the shell’s supported version.
+* To see which package versions the running shell actually shares, see [Inspect the shell’s shared packages in the browser](../../troubleshooting/shell-compatibility.html#devtools-inspection).
 
 __Table 1\. Compatible package versions for Angular 18 (libs version 5.x)__
 | Package             | Compatible Versions |
@@ -11075,6 +11057,27 @@ __Table 5\. Compatible package versions for React 19 (libs version 8.x and 9.x)_
 Use the caret (`^`) range for all shared package versions in `package.json`, except `rxjs`, which should use tilde (`~`).
 
 See [Configure Remote Package Sharing](configure-remote-package-sharing.html) for the list of packages that must be shared and the recommended utility for applying OneCX sharing settings.
+
+Required Setup
+====================
+Required Setup covers the steps every application **must** complete to function in the OneCX shell at all. Skipping any of them results in a broken integration (the app fails to load, cannot route, or cannot authenticate), not merely a degraded one.
+
+This tier applies to both paths of building a OneCX UI:
+
+* **Migrating an existing app** — bring a vanilla Angular or React application up to this checklist. For the migration path itself, see [Migrate a vanilla Angular app to OneCX](../../migration/vanilla-to-onecx-angular.html), which cross-links back into these pages rather than restating their steps; the migration guide is Angular-specific and a React migration guide is not yet available.
+* **Creating a new app from scratch** — use this checklist as the target end-state for a freshly generated application.
+
+| |  If a step isn’t listed here, it belongs to a different tier. See [Recommended Setup](../recommended/index.html) for steps an app **should** complete to behave correctly, not just to run. An Optional tier (steps an app **may** adopt with no correctness impact if skipped) is planned alongside this Required tier as part of the same three-tier Setup structure. |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+
+## [](#required-setup-pages)Pages
+
+* [Platform & Package Compatibility Requirements](platform-package-compatibility.html) — the Angular and React version, package-version, and package-sharing constraints an app must satisfy to be compatible with the shell.
+* [Expose a Remote Module](expose-remote-module.html) — how to expose an application’s module or component via Module Federation so the shell can load it.  
+   * [Module Approach](expose-remote-module/module-approach.html)  
+   * [Component Approach](expose-remote-module/component-approach.html)
+* [Configure Remote Package Sharing](configure-remote-package-sharing.html) — how to assign the app and its shared dependencies to the correct Module Federation share scope.
+* [Configure Authentication](configure-authentication.html) — how to ensure requests carry the shell’s authentication header.
 
 Calendar
 ====================
@@ -11793,7 +11796,9 @@ This page covers exposing an Angular application’s and its OneCX libraries' st
 
 ## [](#angular-expose-app-styles)Expose App styles.css
 
-The application must expose its own `styles.css` in the build output. How this is done depends on the build tool used:
+The application must expose its own `styles.css` in the build output. How this is done depends on the build tool used (Nx or Angular CLI).
+
+With Nx, emit the application’s styles as the `styles` bundle:
 
 Nx (project.json)
 
@@ -11811,21 +11816,11 @@ Nx (project.json)
 }
 ```
 
-package.json
+Because the generated stylesheet filename normally includes a content hash, rename it to a stable `styles.css` after the build.
 
-```json
-{
-  ...
-  "scripts": {
-    "postbuild": "mv \"$(find dist/my-project-name -maxdepth 1 -type f -name 'styles.*.css' | head -n 1)\" dist/my-project-name/styles.css",
-  }
-  ...
-}
-```
+With Nx, adjust the build command to copy the generated file:
 
-Because the generated stylesheet filename normally includes a content hash, adjust the build command to rename it to a stable `styles.css`:
-
-package.json build output
+Nx (package.json)
 
 ```json
 {
@@ -11834,6 +11829,20 @@ package.json build output
     ...
     "build": "nx build && cp dist/my-project-name/styles.*.css dist/my-project-name/styles.css",
     ...
+  }
+  ...
+}
+```
+
+With the Angular CLI, add a `postbuild` script that renames the generated file:
+
+Angular CLI (package.json)
+
+```json
+{
+  ...
+  "scripts": {
+    "postbuild": "mv \"$(find dist/my-project-name -maxdepth 1 -type f -name 'styles.*.css' | head -n 1)\" dist/my-project-name/styles.css"
   }
   ...
 }
@@ -11982,6 +11991,26 @@ Angular CLI angular.json assets configuration
   }
 ...
 ```
+
+## [](#angular-webpack-import-meta)Webpack Configuration for importMeta
+
+The application (and shared OneCX libraries such as `@onecx/angular-accelerator`) resolves translation paths from `import.meta.url`, relative to the URL the code was loaded from (e.g. with `provideTranslationPathFromMeta(import.meta.url, …​)` from `@onecx/angular-utils`). For this to work, webpack must leave `import.meta.url` to the browser instead of replacing it with the local file path at build time. Otherwise translations are missing and the following error is logged:
+
+Cannot construct translation path from local file path. Please check whether the webpack configuration for importMeta is correct: https://webpack.js.org/configuration/module/#moduleparserjavascriptimportmeta
+
+Disable the `importMeta` parser option in `module.exports` of the application’s `webpack.config.js`:
+
+webpack.config.js
+
+```javascript
+module.exports = {
+  ...config,
+  module: { parser: { javascript: { importMeta: false } } },
+  ...
+}
+```
+
+See [Provide the translation path](../../../angular/translation/multi-language-setup.html#provide-translation-path) for how an application provides its own translation path.
 
 Expose Library Assets in React Applications
 ====================
@@ -21336,321 +21365,6 @@ In **full-page** mode the rest of the page is inerted as well, so a focusable el
 
 The spinner graphic itself carries `aria-hidden="true"` so it is not exposed as a separate, nameless node in the accessibility tree; the polite announcement above is the single source of truth for the loading state.
 
-Application-only Testing
-====================
-If you’ve modified an existing OneCX application (e.g. OneCX Theme UI) and the change is confined to that app, no rebuild of the shell or the libraries is required.
-
-## [](#testing-the-application)Testing the application
-
-You can use the same options as described in [Running and Testing Applications](../../onecx-docs-start/first-app/running%5Fcustom%5Fapps%5Foverview.html#running-and-testing-applications):
-
-* You can follow the [automatic image build process](../../onecx-docs-start/first-app/image%5Fbuild%5Fautomatic.html) and use the build context in `docker-compose.yaml` to build the image from your local application each time you run Docker Compose.
-* You can follow the [manual image build process](../../onecx-docs-start/first-app/image%5Fbuild%5Fmanual.html) to build a local image in the application and adjust the .env UI variable to use your local image.
-* You can set up your application for hot reloading as described in [Hot Reload](../../onecx-docs-start/first-app/enable%5Fhot%5Freload.html) for faster development and testing.
-
-## [](#related)Related
-
-* [Contribution & Testing](index.html) — the overview and the other verification tiers.
-* [Local-only testing](local-only.html) — verifying a change with the library’s own unit tests and Storybook.
-* [Integration testing](integration.html) — building the libraries locally and copying them into the shell and apps.
-
-Contribution &amp; Testing
-====================
-This page describes how to verify a change to the OneCX UI libraries before it is merged. Choose the tier by the **scope of the change** — how far the change has to travel to be exercised.
-
-## [](#which-tier)Which tier is your change?
-
-* [Local-only](local-only.html) — the change is fully exercised by the library’s own unit tests and Storybook.
-* [Integration](integration.html) — the source change is in a library and it must be verified inside the OneCX Shell together with one or more local applications.
-* [Application-only](application-only.html) — the source change is confined to a single OneCX application.
-
-## [](#related)Related
-
-* [OneCX Local Environment](../../onecx-local-env/index.html) — setting up a local OneCX environment and running custom applications.
-* [Running Custom Applications in OneCX](../../onecx-docs-start/first-app/running%5Fcustom%5Fapps%5Foverview.html) — running and testing applications locally.
-
-Integration Testing
-====================
-If a library change has to be exercised inside the OneCX Shell together with local applications, build the libraries locally and copy them into the `node_modules` folders of the targets that need to see the change. Pick one route and follow it end to end:
-
-* Route 1 — shell-wide verification: copy the built libraries to the shell root, the relevant preloader(s), and every app you will run.
-* Route 2 — single-app verification: copy the built libraries only to the one app you will run.
-
-Use route 1 when the OneCX Shell and/or its relevant preloader(s) must be included in the test run — this applies whether you will exercise the change in a single application or in multiple applications. Use route 2 when the library change can be validated inside a single application and does not require any shell or preloader changes. Do not mix the routes in one run.
-
-## [](#prerequisites)Prerequisites
-
-Before proceeding, make sure you have read the following documentation:
-
-* [OneCX Local Environment](../../onecx-local-env/index.html)
-
-These resources provide essential background on setting up a local OneCX environment and running custom applications.**This guide assumes you already know how to start OneCX locally and how to replace application images with local versions.**
-
-## [](#preparing-the-library-checkout)Preparing the library checkout
-
-To begin making changes and contributing to the libraries:
-
-1. Fork the repository: <https://github.com/onecx/onecx-portal-ui-libs>  
-**Important:** Do **not** just copy the `main` branch. You may need to work on other branches to apply changes to other library release lines.
-2. Clone your fork to your local machine. The command below assumes that you named your fork `onecx-portal-ui-libs`:  
-```bash  
-git clone https://github.com/<YOUR_USER_NAME>/onecx-portal-ui-libs  
-```
-3. Navigate to the cloned repository directory and install dependencies:  
-```bash  
-cd onecx-portal-ui-libs && npm i  
-```
-4. Open the project in your preferred code editor (e.g., VS Code) and start making your changes.
-
-| |  Checkpoint At this point you should have…​ a fork of the onecx-portal-ui-libs repository in your GitHub account. a local clone of said fork on your machine. installed all dependencies using npm i. made some changes to the codebase. |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-
-## [](#testing-the-changes-locally)Testing the changes locally
-
-Choose the route that matches your scenario and follow only that path.
-
-### [](#route-1-shell-wide-verification)Route 1: shell-wide verification
-
-Use this route for a library change that must be verified across the shell and one or more local applications.
-
-#### [](#route-1-identify-relative-paths)1\. Identify the relative paths
-
-Before copying the built libraries, decide which application(s) you want to test the change in. Then determine the relative paths from the root of `onecx-portal-ui-libs` to the shell root, the relevant preloader(s), and the app(s) you will run. The relative paths will be used later and might look something like this:
-
-* For the shell root, e.g.:  
-```none  
-../onecx-shell-ui  
-```
-* For the preloader(s) that load the changed libraries, e.g.:  
-```none  
-../onecx-shell-ui/pre_loaders/angular-19  
-```
-* For the app(s), e.g.:  
-```none  
-../../apps/my-cool-app  
-```
-
-#### [](#route-1-create-copy-build-to-file)2\. Create the `.copy-build-to` file
-
-Create an empty file named `.copy-build-to` in the root of **onecx-portal-ui-libs**. This file will contain the paths to the `node_modules` folders that the build output should be copied to.
-
-The file can contain multiple paths, one per line. Each path must be relative to the root of **onecx-portal-ui-libs** and must point to the `@onecx` folder inside the `node_modules` folder of the target project. For route 1, keep only the shell, the relevant preloader(s), and the apps you selected.
-
-#### [](#route-1-add-paths-to-copy-build-to)3\. Add paths to `.copy-build-to`
-
-Use the relative paths from step 1 and follow these patterns.
-
-**For the shell root**
-
-Append `/node_modules/@onecx` to the shell path.
-
-Example:
-
-```none
-../onecx-shell-ui/node_modules/@onecx
-```
-
-**For the preloader(s)**
-
-Add one line for each preloader that loads the libraries you changed or that the application(s) you are testing depend on. The shell also loads the libraries through its preloaders. There is one preloader for each supported framework and major version: each preloader is a separate sub-project that bundles the @onecx/ libraries for that combination and pins the `@onecx/` version range it was built against. The current preloaders are listed in the following table: 
-
-| Preloader               | Framework & version |
-| ----------------------- | ------------------- |
-| pre\_loaders/angular-18 | Angular 18          |
-| pre\_loaders/angular-19 | Angular 19          |
-| pre\_loaders/angular-20 | Angular 20          |
-| pre\_loaders/angular-21 | Angular 21          |
-| pre\_loaders/react-19   | React 19            |
-
-Append `/node_modules/@onecx` to the preloader path of every preloader that loads the libraries you changed or that the application(s) you are testing depend on. For example, if you are testing an Angular 19 application:
-
-+
-
-```none
-../onecx-shell-ui/pre_loaders/angular-19/node_modules/@onecx
-```
-
-**For the app(s)**
-
-Append `/node_modules/@onecx` to each app path.
-
-Example:
-
-```none
-../../apps/my-cool-app/node_modules/@onecx
-```
-
-**Note:** Do **not** add a trailing `/` to any of the paths.
-
-| |  Checkpoint At this point, your .copy-build-to file should contain only the route 1 targets you selected: the shell root, the relevant preloader(s), and the app(s) you will run. Each path should be on a new line and point to the @onecx folder inside the node\_modules folder of the target project. The file might look something like this: ../onecx-shell-ui/node\_modules/@onecx ../onecx-shell-ui/pre\_loaders/angular-19/node\_modules/@onecx ../../apps/my-cool-app/node\_modules/@onecx |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-
-#### [](#route-1-build-and-copy-the-libraries)4\. Build and copy the libraries
-
-Once you have correctly set up the `.copy-build-to` file, you are ready to build and copy the libraries to the specified paths.
-
-Before building, remove potentially outdated cached builds by running:
-
-```bash
-rm -rf dist .nx/cache
-```
-
-Afterwards, build and copy the libraries by running:
-
-```bash
-npm run build-copy
-```
-
-| |  Checkpoint At this point, you should see terminal output indicating that the libraries have been built and copied to the route 1 targets. If you encounter any errors, refer to the error messages and ensure that the paths in the .copy-build-to file are correct. |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-
-#### [](#route-1-prepare-the-shell-and-apps-for-local-testing)5\. Prepare the shell and apps for local testing
-
-Before running the shell and app(s) with the locally built libraries, you need to make some adjustments to ensure the local versions are used correctly:
-
-1. Open the `package.json` files of the shell root, each preloader, and each app that the libraries were copied to.
-2. Increase the version numbers of the affected `@onecx/*` packages so the local builds are picked up. Use the same deliberately high temporary version in every participating project. For example, set the affected dependencies to `999.0.0`:  
-```json  
-"@onecx/angular-integration-interface": "999.0.0"  
-```  
-If several `@onecx/*` packages were overwritten, set each affected package in the shell, the preloader(s), and the app(s) to the same temporary version.
-3. **Do not** run `npm install` after changing the version numbers.
-4. Before running the app(s), delete any build caches to ensure a clean build environment.  
-```bash  
-rm -rf dist .nx/cache .angular  
-```
-5. Before running the shell, delete the build caches of each preloader you updated and of the shell root itself to ensure a clean build environment.  
-For example, to clear the `angular-19` preloader and the shell root:  
-```bash  
-rm -rf pre_loaders/angular-19/dist pre_loaders/angular-19/.nx/cache dist .nx/cache  
-```  
-If you updated several preloaders, clear the `dist` and `.nx/cache` of each of them in the same way.  
-| |  Checkpoint At this point, you should have updated the version numbers in the package.json files of the shell, the preloader(s), and the app(s) where the libraries were copied to. Every participating project should use the same temporary version, such as 999.0.0. Additionally, you should have deleted any build caches to ensure a clean build environment. |  
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-
-#### [](#route-1-run-onecx-shell-and-apps)6\. Run OneCX Shell and the app(s)
-
-After completing the previous steps, you are now ready to run OneCX Shell and the app(s) with your local library changes.
-
-To do so, follow the documentation on [running custom applications locally](../../onecx-docs-start/first-app/running%5Fcustom%5Fapps%5Foverview.html).
-
-| |  The steps for running the shell should match the steps for running existing OneCX core apps. |
-| ----------------------------------------------------------------------------------------------- |
-
-### [](#route-2-single-app-verification)Route 2: single-app verification
-
-Use this route for a library change that only needs one application to confirm the integration path.
-
-#### [](#route-2-identify-relative-path)1\. Identify the relative path
-
-Before copying the built libraries, decide which single application you want to test the change in. Then determine the relative path from the root of `onecx-portal-ui-libs` to that app. The relative path will be used later and might look something like this:
-
-* For the app, e.g.:  
-```none  
-../../apps/my-cool-app  
-```
-
-#### [](#route-2-create-copy-build-to-file)2\. Create the `.copy-build-to` file
-
-Create an empty file named `.copy-build-to` in the root of **onecx-portal-ui-libs**. This file will contain the path to the `node_modules` folder that the build output should be copied to.
-
-The file can contain one path on a single line. The path must be relative to the root of **onecx-portal-ui-libs** and must point to the `@onecx` folder inside the `node_modules` folder of the target app. For route 2, do not add the shell or any preloader paths.
-
-#### [](#route-2-add-path-to-copy-build-to)3\. Add the path to `.copy-build-to`
-
-Append `/node_modules/@onecx` to the app path.
-
-Example:
-
-```none
-../../apps/my-cool-app/node_modules/@onecx
-```
-
-**Note:** Do **not** add a trailing `/`.
-
-| |  Checkpoint At this point, your .copy-build-to file should contain only the route 2 target you selected: the single app you will run. The file should contain one path on its own line, pointing to the @onecx folder inside the node\_modules folder of that app. The file might look something like this: ../../apps/my-cool-app/node\_modules/@onecx |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-
-#### [](#route-2-build-and-copy-the-libraries)4\. Build and copy the libraries
-
-Once you have correctly set up the `.copy-build-to` file, you are ready to build and copy the libraries to the specified path.
-
-Before building, remove potentially outdated cached builds by running:
-
-```bash
-rm -rf dist .nx/cache
-```
-
-Afterwards, build and copy the libraries by running:
-
-```bash
-npm run build-copy
-```
-
-| |  Checkpoint At this point, you should see terminal output indicating that the libraries have been built and copied to the route 2 target. If you encounter any errors, refer to the error messages and ensure that the path in the .copy-build-to file is correct. |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-
-#### [](#route-2-prepare-the-app-for-local-testing)5\. Prepare the app for local testing
-
-Before running the app with the locally built libraries, you need to make some adjustments to ensure the local versions are used correctly:
-
-1. Open the `package.json` file of the app that the libraries were copied to.
-2. Increase the version numbers of the affected `@onecx/*` packages so the local builds are picked up. Use the same deliberately high temporary version in the app as the other affected projects. For example, set the affected dependencies to `999.0.0`:  
-```json  
-"@onecx/angular-integration-interface": "999.0.0"  
-```  
-If several `@onecx/*` packages were overwritten, set each affected package in the app to the same temporary version.
-3. **Do not** run `npm install` after changing the version numbers.
-4. Delete the app build caches to ensure a clean build environment.  
-```bash  
-rm -rf dist .nx/cache .angular  
-```  
-| |  Checkpoint At this point, you should have updated the version numbers in the package.json file of the app where the libraries were copied to. The app should use the same temporary version, such as 999.0.0, for every affected @onecx/\* package. Additionally, you should have deleted the app build caches to ensure a clean build environment. |  
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-
-#### [](#route-2-run-the-app)6\. Run the app
-
-After completing the previous steps, you are now ready to run the app with your local library changes.
-
-To do so, follow the documentation on [running custom applications locally](../../onecx-docs-start/first-app/running%5Fcustom%5Fapps%5Foverview.html).
-
-## [](#related)Related
-
-* [Contribution & Testing](index.html) — the overview and the other verification tiers.
-* [Local-only testing](local-only.html) — verifying a change with the library’s own unit tests and Storybook.
-* [Application-only testing](application-only.html) — testing a change confined to a single OneCX application.
-
-Local-only Testing
-====================
-If a change is confined to a library, verify logic with the library’s unit tests and UI surfaces with Storybook. Library-local verification therefore uses unit tests for logic and Storybook for UI; no shell, no application, and no local OneCX environment are required when those suffice. Verify in the **onecx-portal-ui-libs** repository alone.
-
-If the library change later needs shell or application verification, continue with Integration testing. If the source change is confined to a single OneCX application, use Application-only testing instead.
-
-## [](#running-the-tests)Running the tests
-
-1. Run the unit tests. The repository root exposes an `nx` test target that runs the tests of the affected projects:  
-```bash  
-npm test  
-```
-2. If the change affects how a component looks or behaves, also open the Storybook for the affected library to inspect it manually. Every Angular library exposes a `storybook` `nx` target:  
-```bash  
-nx run <library>:storybook  
-```  
-For example, to open the Storybook of `angular-accelerator`:  
-```bash  
-nx run angular-accelerator:storybook  
-```
-
-## [](#next)When the change needs more than the library’s own tests
-
-If the source change is a library and it has to run inside the OneCX Shell and one or more local applications, continue with the [Integration testing](integration.html) guide. If the source change is confined to a single OneCX application, use the [Application-only testing](application-only.html) guide.
-
-## [](#related)Related
-
-* [Contribution & Testing](index.html) — the overview and the other verification tiers.
-* [Integration testing](integration.html) — building the libraries locally and copying them into the shell and apps.
-* [Application-only testing](application-only.html) — testing a change confined to a single application.
-
 OneCX Consent
 ====================
 ## [](#overview)Overview
@@ -22202,6 +21916,321 @@ __Table 4\. SearchConfigData interface__
 | fieldValues         | { \[key: string\]: string } | Data values to display.                                            |
 | displayedColumnsIds | string\[\]                  | List of columns to display.                                        |
 | viewMode            | 'basic' \| 'advanced'       | The viewMode for displaying input fields as 'basic' or 'advanced'. |
+
+Application-only Testing
+====================
+If you’ve modified an existing OneCX application (e.g. OneCX Theme UI) and the change is confined to that app, no rebuild of the shell or the libraries is required.
+
+## [](#testing-the-application)Testing the application
+
+You can use the same options as described in [Running and Testing Applications](../../onecx-docs-start/first-app/running%5Fcustom%5Fapps%5Foverview.html#running-and-testing-applications):
+
+* You can follow the [automatic image build process](../../onecx-docs-start/first-app/image%5Fbuild%5Fautomatic.html) and use the build context in `docker-compose.yaml` to build the image from your local application each time you run Docker Compose.
+* You can follow the [manual image build process](../../onecx-docs-start/first-app/image%5Fbuild%5Fmanual.html) to build a local image in the application and adjust the .env UI variable to use your local image.
+* You can set up your application for hot reloading as described in [Hot Reload](../../onecx-docs-start/first-app/enable%5Fhot%5Freload.html) for faster development and testing.
+
+## [](#related)Related
+
+* [Contribution & Testing](index.html) — the overview and the other verification tiers.
+* [Local-only testing](local-only.html) — verifying a change with the library’s own unit tests and Storybook.
+* [Integration testing](integration.html) — building the libraries locally and copying them into the shell and apps.
+
+Contribution &amp; Testing
+====================
+This page describes how to verify a change to the OneCX UI libraries before it is merged. Choose the tier by the **scope of the change** — how far the change has to travel to be exercised.
+
+## [](#which-tier)Which tier is your change?
+
+* [Local-only](local-only.html) — the change is fully exercised by the library’s own unit tests and Storybook.
+* [Integration](integration.html) — the source change is in a library and it must be verified inside the OneCX Shell together with one or more local applications.
+* [Application-only](application-only.html) — the source change is confined to a single OneCX application.
+
+## [](#related)Related
+
+* [OneCX Local Environment](../../onecx-local-env/index.html) — setting up a local OneCX environment and running custom applications.
+* [Running Custom Applications in OneCX](../../onecx-docs-start/first-app/running%5Fcustom%5Fapps%5Foverview.html) — running and testing applications locally.
+
+Integration Testing
+====================
+If a library change has to be exercised inside the OneCX Shell together with local applications, build the libraries locally and copy them into the `node_modules` folders of the targets that need to see the change. Pick one route and follow it end to end:
+
+* Route 1 — shell-wide verification: copy the built libraries to the shell root, the relevant preloader(s), and every app you will run.
+* Route 2 — single-app verification: copy the built libraries only to the one app you will run.
+
+Use route 1 when the OneCX Shell and/or its relevant preloader(s) must be included in the test run — this applies whether you will exercise the change in a single application or in multiple applications. Use route 2 when the library change can be validated inside a single application and does not require any shell or preloader changes. Do not mix the routes in one run.
+
+## [](#prerequisites)Prerequisites
+
+Before proceeding, make sure you have read the following documentation:
+
+* [OneCX Local Environment](../../onecx-local-env/index.html)
+
+These resources provide essential background on setting up a local OneCX environment and running custom applications.**This guide assumes you already know how to start OneCX locally and how to replace application images with local versions.**
+
+## [](#preparing-the-library-checkout)Preparing the library checkout
+
+To begin making changes and contributing to the libraries:
+
+1. Fork the repository: <https://github.com/onecx/onecx-portal-ui-libs>  
+**Important:** Do **not** just copy the `main` branch. You may need to work on other branches to apply changes to other library release lines.
+2. Clone your fork to your local machine. The command below assumes that you named your fork `onecx-portal-ui-libs`:  
+```bash  
+git clone https://github.com/<YOUR_USER_NAME>/onecx-portal-ui-libs  
+```
+3. Navigate to the cloned repository directory and install dependencies:  
+```bash  
+cd onecx-portal-ui-libs && npm i  
+```
+4. Open the project in your preferred code editor (e.g., VS Code) and start making your changes.
+
+| |  Checkpoint At this point you should have…​ a fork of the onecx-portal-ui-libs repository in your GitHub account. a local clone of said fork on your machine. installed all dependencies using npm i. made some changes to the codebase. |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+
+## [](#testing-the-changes-locally)Testing the changes locally
+
+Choose the route that matches your scenario and follow only that path.
+
+### [](#route-1-shell-wide-verification)Route 1: shell-wide verification
+
+Use this route for a library change that must be verified across the shell and one or more local applications.
+
+#### [](#route-1-identify-relative-paths)1\. Identify the relative paths
+
+Before copying the built libraries, decide which application(s) you want to test the change in. Then determine the relative paths from the root of `onecx-portal-ui-libs` to the shell root, the relevant preloader(s), and the app(s) you will run. The relative paths will be used later and might look something like this:
+
+* For the shell root, e.g.:  
+```none  
+../onecx-shell-ui  
+```
+* For the preloader(s) that load the changed libraries, e.g.:  
+```none  
+../onecx-shell-ui/pre_loaders/angular-19  
+```
+* For the app(s), e.g.:  
+```none  
+../../apps/my-cool-app  
+```
+
+#### [](#route-1-create-copy-build-to-file)2\. Create the `.copy-build-to` file
+
+Create an empty file named `.copy-build-to` in the root of **onecx-portal-ui-libs**. This file will contain the paths to the `node_modules` folders that the build output should be copied to.
+
+The file can contain multiple paths, one per line. Each path must be relative to the root of **onecx-portal-ui-libs** and must point to the `@onecx` folder inside the `node_modules` folder of the target project. For route 1, keep only the shell, the relevant preloader(s), and the apps you selected.
+
+#### [](#route-1-add-paths-to-copy-build-to)3\. Add paths to `.copy-build-to`
+
+Use the relative paths from step 1 and follow these patterns.
+
+**For the shell root**
+
+Append `/node_modules/@onecx` to the shell path.
+
+Example:
+
+```none
+../onecx-shell-ui/node_modules/@onecx
+```
+
+**For the preloader(s)**
+
+Add one line for each preloader that loads the libraries you changed or that the application(s) you are testing depend on. The shell also loads the libraries through its preloaders. There is one preloader for each supported framework and major version: each preloader is a separate sub-project that bundles the @onecx/ libraries for that combination and pins the `@onecx/` version range it was built against. The current preloaders are listed in the following table: 
+
+| Preloader               | Framework & version |
+| ----------------------- | ------------------- |
+| pre\_loaders/angular-18 | Angular 18          |
+| pre\_loaders/angular-19 | Angular 19          |
+| pre\_loaders/angular-20 | Angular 20          |
+| pre\_loaders/angular-21 | Angular 21          |
+| pre\_loaders/react-19   | React 19            |
+
+Append `/node_modules/@onecx` to the preloader path of every preloader that loads the libraries you changed or that the application(s) you are testing depend on. For example, if you are testing an Angular 19 application:
+
++
+
+```none
+../onecx-shell-ui/pre_loaders/angular-19/node_modules/@onecx
+```
+
+**For the app(s)**
+
+Append `/node_modules/@onecx` to each app path.
+
+Example:
+
+```none
+../../apps/my-cool-app/node_modules/@onecx
+```
+
+**Note:** Do **not** add a trailing `/` to any of the paths.
+
+| |  Checkpoint At this point, your .copy-build-to file should contain only the route 1 targets you selected: the shell root, the relevant preloader(s), and the app(s) you will run. Each path should be on a new line and point to the @onecx folder inside the node\_modules folder of the target project. The file might look something like this: ../onecx-shell-ui/node\_modules/@onecx ../onecx-shell-ui/pre\_loaders/angular-19/node\_modules/@onecx ../../apps/my-cool-app/node\_modules/@onecx |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+
+#### [](#route-1-build-and-copy-the-libraries)4\. Build and copy the libraries
+
+Once you have correctly set up the `.copy-build-to` file, you are ready to build and copy the libraries to the specified paths.
+
+Before building, remove potentially outdated cached builds by running:
+
+```bash
+rm -rf dist .nx/cache
+```
+
+Afterwards, build and copy the libraries by running:
+
+```bash
+npm run build-copy
+```
+
+| |  Checkpoint At this point, you should see terminal output indicating that the libraries have been built and copied to the route 1 targets. If you encounter any errors, refer to the error messages and ensure that the paths in the .copy-build-to file are correct. |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+
+#### [](#route-1-prepare-the-shell-and-apps-for-local-testing)5\. Prepare the shell and apps for local testing
+
+Before running the shell and app(s) with the locally built libraries, you need to make some adjustments to ensure the local versions are used correctly:
+
+1. Open the `package.json` files of the shell root, each preloader, and each app that the libraries were copied to.
+2. Increase the version numbers of the affected `@onecx/*` packages so the local builds are picked up. Use the same deliberately high temporary version in every participating project. For example, set the affected dependencies to `999.0.0`:  
+```json  
+"@onecx/angular-integration-interface": "999.0.0"  
+```  
+If several `@onecx/*` packages were overwritten, set each affected package in the shell, the preloader(s), and the app(s) to the same temporary version.
+3. **Do not** run `npm install` after changing the version numbers.
+4. Before running the app(s), delete any build caches to ensure a clean build environment.  
+```bash  
+rm -rf dist .nx/cache .angular  
+```
+5. Before running the shell, delete the build caches of each preloader you updated and of the shell root itself to ensure a clean build environment.  
+For example, to clear the `angular-19` preloader and the shell root:  
+```bash  
+rm -rf pre_loaders/angular-19/dist pre_loaders/angular-19/.nx/cache dist .nx/cache  
+```  
+If you updated several preloaders, clear the `dist` and `.nx/cache` of each of them in the same way.  
+| |  Checkpoint At this point, you should have updated the version numbers in the package.json files of the shell, the preloader(s), and the app(s) where the libraries were copied to. Every participating project should use the same temporary version, such as 999.0.0. Additionally, you should have deleted any build caches to ensure a clean build environment. |  
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+
+#### [](#route-1-run-onecx-shell-and-apps)6\. Run OneCX Shell and the app(s)
+
+After completing the previous steps, you are now ready to run OneCX Shell and the app(s) with your local library changes.
+
+To do so, follow the documentation on [running custom applications locally](../../onecx-docs-start/first-app/running%5Fcustom%5Fapps%5Foverview.html).
+
+| |  The steps for running the shell should match the steps for running existing OneCX core apps. |
+| ----------------------------------------------------------------------------------------------- |
+
+### [](#route-2-single-app-verification)Route 2: single-app verification
+
+Use this route for a library change that only needs one application to confirm the integration path.
+
+#### [](#route-2-identify-relative-path)1\. Identify the relative path
+
+Before copying the built libraries, decide which single application you want to test the change in. Then determine the relative path from the root of `onecx-portal-ui-libs` to that app. The relative path will be used later and might look something like this:
+
+* For the app, e.g.:  
+```none  
+../../apps/my-cool-app  
+```
+
+#### [](#route-2-create-copy-build-to-file)2\. Create the `.copy-build-to` file
+
+Create an empty file named `.copy-build-to` in the root of **onecx-portal-ui-libs**. This file will contain the path to the `node_modules` folder that the build output should be copied to.
+
+The file can contain one path on a single line. The path must be relative to the root of **onecx-portal-ui-libs** and must point to the `@onecx` folder inside the `node_modules` folder of the target app. For route 2, do not add the shell or any preloader paths.
+
+#### [](#route-2-add-path-to-copy-build-to)3\. Add the path to `.copy-build-to`
+
+Append `/node_modules/@onecx` to the app path.
+
+Example:
+
+```none
+../../apps/my-cool-app/node_modules/@onecx
+```
+
+**Note:** Do **not** add a trailing `/`.
+
+| |  Checkpoint At this point, your .copy-build-to file should contain only the route 2 target you selected: the single app you will run. The file should contain one path on its own line, pointing to the @onecx folder inside the node\_modules folder of that app. The file might look something like this: ../../apps/my-cool-app/node\_modules/@onecx |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+
+#### [](#route-2-build-and-copy-the-libraries)4\. Build and copy the libraries
+
+Once you have correctly set up the `.copy-build-to` file, you are ready to build and copy the libraries to the specified path.
+
+Before building, remove potentially outdated cached builds by running:
+
+```bash
+rm -rf dist .nx/cache
+```
+
+Afterwards, build and copy the libraries by running:
+
+```bash
+npm run build-copy
+```
+
+| |  Checkpoint At this point, you should see terminal output indicating that the libraries have been built and copied to the route 2 target. If you encounter any errors, refer to the error messages and ensure that the path in the .copy-build-to file is correct. |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+
+#### [](#route-2-prepare-the-app-for-local-testing)5\. Prepare the app for local testing
+
+Before running the app with the locally built libraries, you need to make some adjustments to ensure the local versions are used correctly:
+
+1. Open the `package.json` file of the app that the libraries were copied to.
+2. Increase the version numbers of the affected `@onecx/*` packages so the local builds are picked up. Use the same deliberately high temporary version in the app as the other affected projects. For example, set the affected dependencies to `999.0.0`:  
+```json  
+"@onecx/angular-integration-interface": "999.0.0"  
+```  
+If several `@onecx/*` packages were overwritten, set each affected package in the app to the same temporary version.
+3. **Do not** run `npm install` after changing the version numbers.
+4. Delete the app build caches to ensure a clean build environment.  
+```bash  
+rm -rf dist .nx/cache .angular  
+```  
+| |  Checkpoint At this point, you should have updated the version numbers in the package.json file of the app where the libraries were copied to. The app should use the same temporary version, such as 999.0.0, for every affected @onecx/\* package. Additionally, you should have deleted the app build caches to ensure a clean build environment. |  
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+
+#### [](#route-2-run-the-app)6\. Run the app
+
+After completing the previous steps, you are now ready to run the app with your local library changes.
+
+To do so, follow the documentation on [running custom applications locally](../../onecx-docs-start/first-app/running%5Fcustom%5Fapps%5Foverview.html).
+
+## [](#related)Related
+
+* [Contribution & Testing](index.html) — the overview and the other verification tiers.
+* [Local-only testing](local-only.html) — verifying a change with the library’s own unit tests and Storybook.
+* [Application-only testing](application-only.html) — testing a change confined to a single OneCX application.
+
+Local-only Testing
+====================
+If a change is confined to a library, verify logic with the library’s unit tests and UI surfaces with Storybook. Library-local verification therefore uses unit tests for logic and Storybook for UI; no shell, no application, and no local OneCX environment are required when those suffice. Verify in the **onecx-portal-ui-libs** repository alone.
+
+If the library change later needs shell or application verification, continue with Integration testing. If the source change is confined to a single OneCX application, use Application-only testing instead.
+
+## [](#running-the-tests)Running the tests
+
+1. Run the unit tests. The repository root exposes an `nx` test target that runs the tests of the affected projects:  
+```bash  
+npm test  
+```
+2. If the change affects how a component looks or behaves, also open the Storybook for the affected library to inspect it manually. Every Angular library exposes a `storybook` `nx` target:  
+```bash  
+nx run <library>:storybook  
+```  
+For example, to open the Storybook of `angular-accelerator`:  
+```bash  
+nx run angular-accelerator:storybook  
+```
+
+## [](#next)When the change needs more than the library’s own tests
+
+If the source change is a library and it has to run inside the OneCX Shell and one or more local applications, continue with the [Integration testing](integration.html) guide. If the source change is confined to a single OneCX application, use the [Application-only testing](application-only.html) guide.
+
+## [](#related)Related
+
+* [Contribution & Testing](index.html) — the overview and the other verification tiers.
+* [Integration testing](integration.html) — building the libraries locally and copying them into the shell and apps.
+* [Application-only testing](application-only.html) — testing a change confined to a single application.
 
 OneCX Loading Indicator Directive
 ====================
@@ -26153,57 +26182,6 @@ async function apply(themeService: ThemeService, theme: Theme): Promise<void> {
 }
 ```
 
-Update Webpack Config to Use Dynamic Shared Entries
-====================
-In OneCX v6, the `shared` entries in `webpack.config.js` should no longer be hardcoded. Shared configuration can instead be generated dynamically using `getOneCXSharedRecommendations` from `@onecx/accelerator`, based on the dependencies declared in `package.json`.
-
-## [](#%5Fupdate%5Fwebpack%5Fconfig%5Fjs)Update webpack.config.js
-
-* `getOneCXSharedRecommendations` from `@onecx/accelerator` and `dependencies` from `./package.json` should be imported.
-* The hardcoded `share({…​})` entries should be replaced with a loop over `Object.keys(dependencies)`. For each dependency, `getOneCXSharedRecommendations(libName, { requiredVersion: 'auto', includeSecondaries: true })` should be called. If the result is not `false`, the entry should be added to the `sharedEntries` object.
-* `sharedEntries` should be passed to `share(sharedEntries)` instead of the hardcoded object.
-
-### [](#%5Fexample)Example
-
-Before
-
-```javascript
-const { share, withModuleFederationPlugin } = require('@angular-architects/module-federation/webpack');
-
-const config = withModuleFederationPlugin({
-  // ...
-  shared: share({
-    '@angular/core': { requiredVersion: 'auto', includeSecondaries: true },
-    '@onecx/angular-accelerator': { requiredVersion: 'auto', includeSecondaries: true },
-    'primeng': { requiredVersion: 'auto', includeSecondaries: true },
-    // ... more hardcoded entries for every dependency
-  }),
-  sharedMappings: ['@onecx/portal-integration-angular'],
-});
-```
-
-After
-
-```javascript
-const { share, withModuleFederationPlugin } = require('@angular-architects/module-federation/webpack');
-const { getOneCXSharedRecommendations } = require('@onecx/accelerator')
-const { dependencies } = require('./package.json')
-
-const sharedEntries = {}
-for (const libName of Object.keys(dependencies)) {
-  const result = getOneCXSharedRecommendations(libName, { requiredVersion: 'auto', includeSecondaries: true })
-  if (result !== false) {
-    sharedEntries[libName] = result
-  }
-}
-
-const config = withModuleFederationPlugin({
-  // ...
-  shared: share(sharedEntries),
-  sharedMappings: ['@onecx/portal-integration-angular'],
-});
-```
-
 Update Translation Path Factories
 ====================
 In OneCX v6, `createTranslateLoader`, `createRemoteComponentAndMfeTranslateLoader`, and `createRemoteComponentTranslateLoader` were removed from @onecx/angular-accelerator. `createTranslateLoader` and `provideTranslationPathFromMeta` can be imported from @onecx/angular-utils.
@@ -26431,6 +26409,57 @@ bootstrapRemoteComponent(
     })
   ]
 )
+```
+
+Update Webpack Config to Use Dynamic Shared Entries
+====================
+In OneCX v6, the `shared` entries in `webpack.config.js` should no longer be hardcoded. Shared configuration can instead be generated dynamically using `getOneCXSharedRecommendations` from `@onecx/accelerator`, based on the dependencies declared in `package.json`.
+
+## [](#%5Fupdate%5Fwebpack%5Fconfig%5Fjs)Update webpack.config.js
+
+* `getOneCXSharedRecommendations` from `@onecx/accelerator` and `dependencies` from `./package.json` should be imported.
+* The hardcoded `share({…​})` entries should be replaced with a loop over `Object.keys(dependencies)`. For each dependency, `getOneCXSharedRecommendations(libName, { requiredVersion: 'auto', includeSecondaries: true })` should be called. If the result is not `false`, the entry should be added to the `sharedEntries` object.
+* `sharedEntries` should be passed to `share(sharedEntries)` instead of the hardcoded object.
+
+### [](#%5Fexample)Example
+
+Before
+
+```javascript
+const { share, withModuleFederationPlugin } = require('@angular-architects/module-federation/webpack');
+
+const config = withModuleFederationPlugin({
+  // ...
+  shared: share({
+    '@angular/core': { requiredVersion: 'auto', includeSecondaries: true },
+    '@onecx/angular-accelerator': { requiredVersion: 'auto', includeSecondaries: true },
+    'primeng': { requiredVersion: 'auto', includeSecondaries: true },
+    // ... more hardcoded entries for every dependency
+  }),
+  sharedMappings: ['@onecx/portal-integration-angular'],
+});
+```
+
+After
+
+```javascript
+const { share, withModuleFederationPlugin } = require('@angular-architects/module-federation/webpack');
+const { getOneCXSharedRecommendations } = require('@onecx/accelerator')
+const { dependencies } = require('./package.json')
+
+const sharedEntries = {}
+for (const libName of Object.keys(dependencies)) {
+  const result = getOneCXSharedRecommendations(libName, { requiredVersion: 'auto', includeSecondaries: true })
+  if (result !== false) {
+    sharedEntries[libName] = result
+  }
+}
+
+const config = withModuleFederationPlugin({
+  // ...
+  shared: share(sharedEntries),
+  sharedMappings: ['@onecx/portal-integration-angular'],
+});
 ```
 
 Upgrade NX Application to Angular 19
@@ -31312,6 +31341,89 @@ Traefik is required for routing within Docker Compose networks as well as to and
 
 Figure 3\. Traefik Dashboard
 
+Check local Docker images
+====================
+The **check-images.sh** script is used to list local Docker images with version information. It can be run from the root directory of the **onecx-local-env** repository.
+
+Command to list all Docker images (without any filter).
+
+```bash
+./check-images.sh
+```
+
+![script check images.sh](../_images/scripts/script_check-images.sh.png) 
+
+Figure 1\. List of local Docker images
+
+| |  The local Docker images can easily be updated using the script [update-images.sh](update-images.html). |
+| --------------------------------------------------------------------------------------------------------- |
+
+## [](#available-options)Available Options
+
+The script accepts several optional options to customize its behavior. Some options can be combined. The options are:
+
+\-f
+
+Image filter, see <https://docs.docker.com/reference/cli/docker/image/ls/#filter>
+
+\-h
+
+Displays help information about the script and its available options. If used then all other options are ignored.
+
+\-n <text>
+
+Name filter, find images which have <text> into image name
+
+## [](#examples)Examples
+
+### [](#list-images-with-onecx-in-name)List images with onecx in name
+
+```bash
+./check-images.sh   -n onecx
+```
+
+![script check images.sh filter onecx](../_images/scripts/script_check-images.sh_filter-onecx.png) 
+
+Figure 2\. List of local OneCX Docker images
+
+### [](#list-images-marked-as-dangling)List images marked as dangling
+
+List images marked as dangling, which means they are not tagged and not referenced by any container. This happens if there is a newer version of an image built or pulled. Such images can be removed without affecting any running container.
+
+List candidates for deletion
+
+```bash
+./check-images.sh   -f "dangling=true"
+```
+
+The -f option can be combined with the -n option to filter for dangling images with a specific name pattern.
+
+List outdated backend service images
+
+```bash
+./check-images.sh   -f "dangling=true" -n svc
+```
+
+## [](#understanding-the-listing)Understanding the Listing
+
+### [](#onecx-version-labelling)OneCX Version Labelling
+
+When building OneCX images, the version is set in the label **samo.project.version**. The value of this label is displayed in the listing as **VERSION**.
+
+### [](#outdated-images)Outdated Images
+
+Over time, local Docker images become outdated. Especially after updates, images with the tag `**<none>**` may be listed.
+
+![script check images.sh none images](../_images/scripts/script_check-images.sh_none-images.png) 
+
+Figure 3\. List of outdated Docker images
+
+Such images can be removed. The script [update-images.sh](update-images.html) can be used or native with
+
+```bash
+docker image rm <image-id>
+```
+
 Import OneCX Data
 ====================
 To operate a local OneCX, some services require initial data, e.g. the theme, the admin workspace, permissions, etc.
@@ -31420,89 +31532,6 @@ Figure 2\. Successful import of **t1** data with authenticated user **onecx\_t1\
 
 | |  If you want only import tenant-specific data but do not working afterwards with secure authentication then execute the [start-onecx.sh](start.html) script **without** **\-s** option again. This reset the security option on running services. |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-
-Check local Docker images
-====================
-The **check-images.sh** script is used to list local Docker images with version information. It can be run from the root directory of the **onecx-local-env** repository.
-
-Command to list all Docker images (without any filter).
-
-```bash
-./check-images.sh
-```
-
-![script check images.sh](../_images/scripts/script_check-images.sh.png) 
-
-Figure 1\. List of local Docker images
-
-| |  The local Docker images can easily be updated using the script [update-images.sh](update-images.html). |
-| --------------------------------------------------------------------------------------------------------- |
-
-## [](#available-options)Available Options
-
-The script accepts several optional options to customize its behavior. Some options can be combined. The options are:
-
-\-f
-
-Image filter, see <https://docs.docker.com/reference/cli/docker/image/ls/#filter>
-
-\-h
-
-Displays help information about the script and its available options. If used then all other options are ignored.
-
-\-n <text>
-
-Name filter, find images which have <text> into image name
-
-## [](#examples)Examples
-
-### [](#list-images-with-onecx-in-name)List images with onecx in name
-
-```bash
-./check-images.sh   -n onecx
-```
-
-![script check images.sh filter onecx](../_images/scripts/script_check-images.sh_filter-onecx.png) 
-
-Figure 2\. List of local OneCX Docker images
-
-### [](#list-images-marked-as-dangling)List images marked as dangling
-
-List images marked as dangling, which means they are not tagged and not referenced by any container. This happens if there is a newer version of an image built or pulled. Such images can be removed without affecting any running container.
-
-List candidates for deletion
-
-```bash
-./check-images.sh   -f "dangling=true"
-```
-
-The -f option can be combined with the -n option to filter for dangling images with a specific name pattern.
-
-List outdated backend service images
-
-```bash
-./check-images.sh   -f "dangling=true" -n svc
-```
-
-## [](#understanding-the-listing)Understanding the Listing
-
-### [](#onecx-version-labelling)OneCX Version Labelling
-
-When building OneCX images, the version is set in the label **samo.project.version**. The value of this label is displayed in the listing as **VERSION**.
-
-### [](#outdated-images)Outdated Images
-
-Over time, local Docker images become outdated. Especially after updates, images with the tag `**<none>**` may be listed.
-
-![script check images.sh none images](../_images/scripts/script_check-images.sh_none-images.png) 
-
-Figure 3\. List of outdated Docker images
-
-Such images can be removed. The script [update-images.sh](update-images.html) can be used or native with
-
-```bash
-docker image rm <image-id>
-```
 
 List Docker Containers
 ====================
@@ -32459,6 +32488,38 @@ Figure 7\. Successfully added UI component
 | |  If you do not see the added UI component in the list, make sure to check that the Application Name in the management details of the UI component matches the Name field value of the application. |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 
+Add the application to the workspace
+====================
+* In OneCX on the left side panel, choose `Workspace`, then choose `Workspaces` subitem.
+* Click on the workspace you want to add the application to (e.g. `Onecx Admin`). See [OneCX Workspace](../../../onecx-workspace/index.html) documentation for more details on workspaces.
+
+![Select the workspace to which you want to add the application](../../_images/extend/add_appl_manually/workspace_left_panel.png) 
+
+Figure 1\. Navigate to the workspace
+
+* Click `Applications` tab in the workspace view, your application should be visible in the list of available applications.
+
+![Find the "Applications" tab in the workspace view](../../_images/extend/add_appl_manually/workspaces_applications.png) 
+
+Figure 2\. Applications tab in the workspace
+
+* Click on the application you want to add to the workspace, then click `>` button in the middle of the view.
+
+![Select the application and click ">" button to add it to the workspace](../../_images/extend/add_appl_manually/workspace_add_app.png) 
+
+Figure 3\. Add the application to the workspace
+
+* You can access the application in the workspace now by entering the following link:
+
+```bash
+onecx.localhost/onecx-shell/{workspace-base-url}/{application-base-path}
+```
+
+Where `{workspace-base-url}` is the base URL of the workspace (e.g. `admin`) and `{application-base-path}` is the base path of the application defined in the product store (e.g. `my-app`).
+
+| |  Make sure to replace {workspace-base-url} and {application-base-path} with the actual values for your workspace and application. |
+| ----------------------------------------------------------------------------------------------------------------------------------- |
+
 Assign permissions and roles (Optional)
 ====================
 After adding the application to the workspace, you may want to assign permissions and roles for accessing the application. Permissions are set by using the following component in the application HTML:
@@ -32525,38 +32586,6 @@ Figure 5\. Example permission details
 ![Click the circle to assign the permission to the role](../../_images/extend/add_appl_manually/permission_select.png) 
 
 Figure 6\. Assign the permission to the role
-
-Add the application to the workspace
-====================
-* In OneCX on the left side panel, choose `Workspace`, then choose `Workspaces` subitem.
-* Click on the workspace you want to add the application to (e.g. `Onecx Admin`). See [OneCX Workspace](../../../onecx-workspace/index.html) documentation for more details on workspaces.
-
-![Select the workspace to which you want to add the application](../../_images/extend/add_appl_manually/workspace_left_panel.png) 
-
-Figure 1\. Navigate to the workspace
-
-* Click `Applications` tab in the workspace view, your application should be visible in the list of available applications.
-
-![Find the "Applications" tab in the workspace view](../../_images/extend/add_appl_manually/workspaces_applications.png) 
-
-Figure 2\. Applications tab in the workspace
-
-* Click on the application you want to add to the workspace, then click `>` button in the middle of the view.
-
-![Select the application and click ">" button to add it to the workspace](../../_images/extend/add_appl_manually/workspace_add_app.png) 
-
-Figure 3\. Add the application to the workspace
-
-* You can access the application in the workspace now by entering the following link:
-
-```bash
-onecx.localhost/onecx-shell/{workspace-base-url}/{application-base-path}
-```
-
-Where `{workspace-base-url}` is the base URL of the workspace (e.g. `admin`) and `{application-base-path}` is the base path of the application defined in the product store (e.g. `my-app`).
-
-| |  Make sure to replace {workspace-base-url} and {application-base-path} with the actual values for your workspace and application. |
-| ----------------------------------------------------------------------------------------------------------------------------------- |
 
 Command Line Interface for OneCX Local Environment
 ====================
@@ -38943,6 +38972,67 @@ If the response object matches the request object (i.e., all products and applic
      Note over Shell: Cache
 ```
 
+Shell V3
+====================
+## [](#summary)Summary
+
+OneCX Shell UI 3.0.0 is a major platform release that introduces a new integration path for Angular 21 while continuing to support previously supported Angular application versions. It also advances the shell layout model with updated slot-group conventions, improves startup and runtime efficiency, and delivers enhancements for shell integration, responsiveness, and deployment support.
+
+Because this release includes platform-level and integration-related changes, it should be validated carefully in consumer environments, especially where custom slot configuration, microfrontend integration, or deployment-specific settings are in use.
+
+## [](#upgrade-notes)Important Upgrade Notes
+
+With the v3 release, all previously supported Angular application versions continue to be supported, and no immediate migration actions are required for Angular applications. No required configuration changes are needed.
+
+It is recommended to validate shell integration, configuration, and deployment behavior in a non-production environment before promoting to production and consider the [Shell v3 Migration Guide](../../onecx-docs-dev/shell-integration/shell-v3-migration.html). It contains relevant information for ensuring a smooth upgrade process for applications and environments.
+
+| |  This is a major release. Consumers should validate shell integration, configuration, and deployment behavior before promoting to production. |
+| ----------------------------------------------------------------------------------------------------------------------------------------------- |
+
+## [](#highlights)Highlights
+
+* Introduces a new Angular 21 integration path while maintaining compatibility for previously supported applications
+* Enhances shell layout and extensibility with viewport restructuring and slot-group based layout conventions
+* Improves startup and runtime efficiency, including reduced message exchange between microfrontends
+* Adds new shell capabilities including an About page and source maps support
+
+## [](#release-notes)Release Notes
+
+### [](#angular-21-support)Angular 21 support with shareScope
+
+Shell v3 introduces changes to microfrontend integration to support Angular 21 applications using a dedicated module federation share scope. This allows Angular 21 applications to integrate with the shell while maintaining compatibility with previously supported Angular versions. For details on required share scopes and migration actions, see [What share scopes are needed](../../docs-guides-ui/ui-additional/share-scopes.html).
+
+### [](#layout-improvements)Shell layout and extensibility improvements
+
+The shell layout model has been enhanced with viewport restructuring and new slot-group based layout conventions. This provides improved flexibility and extensibility for application integration and layout configuration. For details on the new layout model and migration actions, see [V3 Shell Layout](v3-shell-layout.html) and [Shell v3 Migration Guide](../../onecx-docs-dev/shell-integration/shell-v3-migration.html).
+
+### [](#about-page)About page
+
+Shell v3 introduces a new About page that provides information about the supported Angular versions. For more details, see [About Page](../../onecx-shell-ui/onecx-shell-ui-docs.html#primary-method-about-page).
+
+### [](#source-maps-support)Source maps support
+
+Shell v3 adds support for source maps, which can be enabled to facilitate debugging of integrated applications. For details on how to enable source maps, see [Enable Shell Source Maps](../enable-shell-source-maps.html).
+
+### [](#efficiency-improvements)Efficiency improvements
+
+Shell v3 includes various improvements to startup and runtime efficiency, including optimizations to reduce message exchange between microfrontends. These improvements can lead to faster load times and improved performance for integrated applications.
+
+## [](#migration-checklist)Migration Checklist
+
+To ensure a smooth migration to Shell v3, consider the following checklist:
+
+* Review the [Shell v3 Migration Guide](../../onecx-docs-dev/shell-integration/shell-v3-migration.html) for detailed information on changes and migration actions.
+* Validate shell integration with applications and configuration in a non-production environment before promoting to production.
+* Validate application layout after migration, especially if using custom styling rules that may be affected by the new layout model.
+
+## [](#references)References
+
+* Release: <https://github.com/onecx/onecx-shell-ui/releases/tag/3.0.0>
+* Full changelog: <https://github.com/onecx/onecx-shell-ui/compare/2.4.0…​3.0.0>
+* Shell v3 migration guide: [Shell v3 Migration Guide](../../onecx-docs-dev/shell-integration/shell-v3-migration.html)
+* OneCX UI libraries Angular 21 migration guide: <https://github.com/onecx/onecx-portal-ui-libs/blob/a2cbe83f338710f46d561e043c32c0dda6b1d2a4/docs/modules/onecx-portal-ui-libs/pages/migrations/angular-21/index.adoc>
+
 Shell layout
 ====================
 Shell v3 introduces a more structured layout model for OneCX Shell UI. The layout is organized around named slot groups and dedicated layout regions so that applications can integrate in a more predictable and structured way.
@@ -39006,67 +39096,6 @@ It is not recommended to style anything in the application using the shell layou
 * [Release](v3-release.html)
 * [Enable shell source maps](../enable-shell-source-maps.html)
 * [What share scopes are needed](../../docs-guides-ui/ui-additional/share-scopes.html)
-
-Shell V3
-====================
-## [](#summary)Summary
-
-OneCX Shell UI 3.0.0 is a major platform release that introduces a new integration path for Angular 21 while continuing to support previously supported Angular application versions. It also advances the shell layout model with updated slot-group conventions, improves startup and runtime efficiency, and delivers enhancements for shell integration, responsiveness, and deployment support.
-
-Because this release includes platform-level and integration-related changes, it should be validated carefully in consumer environments, especially where custom slot configuration, microfrontend integration, or deployment-specific settings are in use.
-
-## [](#upgrade-notes)Important Upgrade Notes
-
-With the v3 release, all previously supported Angular application versions continue to be supported, and no immediate migration actions are required for Angular applications. No required configuration changes are needed.
-
-It is recommended to validate shell integration, configuration, and deployment behavior in a non-production environment before promoting to production and consider the [Shell v3 Migration Guide](../../onecx-docs-dev/shell-integration/shell-v3-migration.html). It contains relevant information for ensuring a smooth upgrade process for applications and environments.
-
-| |  This is a major release. Consumers should validate shell integration, configuration, and deployment behavior before promoting to production. |
-| ----------------------------------------------------------------------------------------------------------------------------------------------- |
-
-## [](#highlights)Highlights
-
-* Introduces a new Angular 21 integration path while maintaining compatibility for previously supported applications
-* Enhances shell layout and extensibility with viewport restructuring and slot-group based layout conventions
-* Improves startup and runtime efficiency, including reduced message exchange between microfrontends
-* Adds new shell capabilities including an About page and source maps support
-
-## [](#release-notes)Release Notes
-
-### [](#angular-21-support)Angular 21 support with shareScope
-
-Shell v3 introduces changes to microfrontend integration to support Angular 21 applications using a dedicated module federation share scope. This allows Angular 21 applications to integrate with the shell while maintaining compatibility with previously supported Angular versions. For details on required share scopes and migration actions, see [What share scopes are needed](../../docs-guides-ui/ui-additional/share-scopes.html).
-
-### [](#layout-improvements)Shell layout and extensibility improvements
-
-The shell layout model has been enhanced with viewport restructuring and new slot-group based layout conventions. This provides improved flexibility and extensibility for application integration and layout configuration. For details on the new layout model and migration actions, see [V3 Shell Layout](v3-shell-layout.html) and [Shell v3 Migration Guide](../../onecx-docs-dev/shell-integration/shell-v3-migration.html).
-
-### [](#about-page)About page
-
-Shell v3 introduces a new About page that provides information about the supported Angular versions. For more details, see [About Page](../../onecx-shell-ui/onecx-shell-ui-docs.html#primary-method-about-page).
-
-### [](#source-maps-support)Source maps support
-
-Shell v3 adds support for source maps, which can be enabled to facilitate debugging of integrated applications. For details on how to enable source maps, see [Enable Shell Source Maps](../enable-shell-source-maps.html).
-
-### [](#efficiency-improvements)Efficiency improvements
-
-Shell v3 includes various improvements to startup and runtime efficiency, including optimizations to reduce message exchange between microfrontends. These improvements can lead to faster load times and improved performance for integrated applications.
-
-## [](#migration-checklist)Migration Checklist
-
-To ensure a smooth migration to Shell v3, consider the following checklist:
-
-* Review the [Shell v3 Migration Guide](../../onecx-docs-dev/shell-integration/shell-v3-migration.html) for detailed information on changes and migration actions.
-* Validate shell integration with applications and configuration in a non-production environment before promoting to production.
-* Validate application layout after migration, especially if using custom styling rules that may be affected by the new layout model.
-
-## [](#references)References
-
-* Release: <https://github.com/onecx/onecx-shell-ui/releases/tag/3.0.0>
-* Full changelog: <https://github.com/onecx/onecx-shell-ui/compare/2.4.0…​3.0.0>
-* Shell v3 migration guide: [Shell v3 Migration Guide](../../onecx-docs-dev/shell-integration/shell-v3-migration.html)
-* OneCX UI libraries Angular 21 migration guide: <https://github.com/onecx/onecx-portal-ui-libs/blob/a2cbe83f338710f46d561e043c32c0dda6b1d2a4/docs/modules/onecx-portal-ui-libs/pages/migrations/angular-21/index.adoc>
 
 OneCX Shell Backend For Frontend
 ====================
