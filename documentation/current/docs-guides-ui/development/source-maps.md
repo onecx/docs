@@ -30,7 +30,7 @@ It is recommended to also enable source maps in the shell during development, so
 
 Because packages are shared at runtime between the shell and applications, having source maps enabled in the shell gives better insight into the shared dependencies and their interactions. It also avoids the minification issues that can arise when the shell is built without source maps while the application is built with them.
 
-See the [Enable shell source maps](../../../onecx-shell/enable-shell-source-maps.html) guide for how to enable source maps in the shell.
+See the [Enable shell source maps](../../onecx-shell/enable-shell-source-maps.html) guide for how to enable source maps in the shell.
 
 ## [](#security-and-operations-note)Security and operations note
 
@@ -39,4 +39,4 @@ See the [Enable shell source maps](../../../onecx-shell/enable-shell-source-maps
 
 ## [](#related)Related
 
-* [Enable shell source maps](../../../onecx-shell/enable-shell-source-maps.html) — how to enable source maps in the OneCX shell.
+* [Enable shell source maps](../../onecx-shell/enable-shell-source-maps.html) — how to enable source maps in the OneCX shell.

@@ -8,4 +8,6 @@ Make sure that the app follows the required OneCX application setup described in
 
 ## [](#improve-debugging-experience)Improve the debugging experience
 
-To understand the root cause of issues, it is recommended to enable source maps in the application and shell during development. For more information on how to enable source maps, see [Enable source maps guide](../features/development/source-maps.html).
+To understand the root cause of issues, it is recommended to enable source maps in the application and shell during development. For more information on how to enable source maps, see [Enable source maps guide](../development/source-maps.html).
+
+To see what the OneCX UI libraries do at runtime, enable their browser logging; see [Browser Logging](../development/browser-logging.html).
