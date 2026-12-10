@@ -33,7 +33,7 @@ class MyComponent {
          ```typescript  
          homeIcon: string = '';  
          async ngOnInit() {  
-           homeIcon = this.iconService.requestIcon('mdi:home', 'svg')  
+           homeIcon = this.iconService.requestIconClass('mdi:home', 'svg')  
          }  
          ```  
    * **Asynchronous**: Await the icon; resolves to a class string when available or `null` if missing. The method returns a Promise and resolves only when the icon asset is available (or `null` if missing).  
@@ -44,7 +44,7 @@ class MyComponent {
          ```typescript  
          accountIcon: string = '';  
          async ngOnInit() {  
-           const icon = await this.iconService.requestIconAsync('mdi:account', 'svg')  
+           const icon = await this.iconService.requestIconClassAsync('mdi:account', 'svg')  
            if (icon) {  
              this.accountIcon = icon  
            }  
@@ -57,7 +57,7 @@ class MyComponent {
          ```typescript  
          accountIcon: string = '';  
          async ngOnInit() {  
-           this.accountIcon = await this.iconService.requestIconAsync(  
+           this.accountIcon = await this.iconService.requestIconClassAsync(  
              'mdi:account',  
              'svg',  
              'pi pi-question-circle'  
@@ -72,11 +72,11 @@ class MyComponent {
 
 ## [](#api)API
 
-| Name             | Signature                                                                   | Description                                                                                                                          |
-| ---------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| requestIcon      | (name: string, type?: IconClassType): string                                | Requests an icon and returns a CSS class name to apply. Triggers loading if the icon is not cached.                                  |
-| requestIconAsync | (name: string, type?: IconClassType): Promise<string \| null>               | Requests an icon and resolves when the icon becomes available. Returns null if the icon cannot be found and no fallback is provided. |
-| requestIconAsync | (name: string, type: IconClassType, fallbackClass: string): Promise<string> | Requests an icon and resolves when the icon becomes available. Returns fallbackClass if the icon cannot be found.                    |
+| Name                  | Signature                                                                   | Description                                                                                                                          |
+| --------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| requestIconClass      | (name: string, type?: IconClassType): string                                | Requests an icon and returns a CSS class name to apply. Triggers loading if the icon is not cached.                                  |
+| requestIconClassAsync | (name: string, type?: IconClassType): Promise<string \| null>               | Requests an icon and resolves when the icon becomes available. Returns null if the icon cannot be found and no fallback is provided. |
+| requestIconClassAsync | (name: string, type: IconClassType, fallbackClass: string): Promise<string> | Requests an icon and resolves when the icon becomes available. Returns fallbackClass if the icon cannot be found.                    |
 
 __Table 1\. Icon Class Types (Rendering styles)__
 | Type                        | Behavior                                                                          |
@@ -85,8 +85,8 @@ __Table 1\. Icon Class Types (Rendering styles)__
 | background                  | Sets the icon as a background-image on the element; size 1em.                     |
 | background-before (default) | Inserts the icon via ::before pseudo-element; container stays inline-flex.        |
 
-| |  Use requestIcon for immediate class assignment and progressive rendering. Use requestIconAsync when you must guarantee icon availability before showing UI, and provide fallbackClass when you need a guaranteed class string. |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| |  Use requestIconClass for immediate class assignment and progressive rendering. Use requestIconClassAsync when you must guarantee icon availability before showing UI, and provide fallbackClass when you need a guaranteed class string. |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 
 ## [](#flow)Loading Flow and Cache
 
@@ -100,7 +100,7 @@ The icon system uses a global cache and topics for coordination:
 * Class names are generated as `onecx-theme-icon-<type>-<normalized-name>`.  
 Example  
 ```typescript  
-const className = this.iconService.requestIcon('mdi:account', 'background-before')  
+const className = this.iconService.requestIconClass('mdi:account', 'background-before')  
 // yields e.g. "onecx-theme-icon-background-before-mdi-account"  
 ```
 

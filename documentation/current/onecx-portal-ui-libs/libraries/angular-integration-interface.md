@@ -144,11 +144,11 @@ API
 **Icon Service** methods:
 
 __Table 6\. Icon Service methods__
-| Method signature                                            | Return type                                 | Description             |                                                                                                                |
-| ----------------------------------------------------------- | ------------------------------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------- |
-| requestIcon(name: string, type?: 'svg' \| 'background'      | 'background-before')                        | string                  | Requests an icon and returns the CSS class immediately; triggers loading if needed.                            |
-| requestIconAsync(name: string, type?: 'svg' \| 'background' | 'background-before')                        | Promise<string \| null> | Resolves with the CSS class when available, or null when the icon cannot be found and no fallback is provided. |
-| requestIconAsync(name: string, type: 'svg' \| 'background'  | 'background-before', fallbackClass: string) | Promise<string>         | Resolves with the CSS class when available, or fallbackClass when the icon cannot be found.                    |
+| Method signature                                                 | Return type                                 | Description             |                                                                                                                |
+| ---------------------------------------------------------------- | ------------------------------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------- |
+| requestIconClass(name: string, type?: 'svg' \| 'background'      | 'background-before')                        | string                  | Requests an icon and returns the CSS class immediately; triggers loading if needed.                            |
+| requestIconClassAsync(name: string, type?: 'svg' \| 'background' | 'background-before')                        | Promise<string \| null> | Resolves with the CSS class when available, or null when the icon cannot be found and no fallback is provided. |
+| requestIconClassAsync(name: string, type: 'svg' \| 'background'  | 'background-before', fallbackClass: string) | Promise<string>         | Resolves with the CSS class when available, or fallbackClass when the icon cannot be found.                    |
 
 | |  See [IconService](../service/icon-service.html) for examples, rendering styles, and cache semantics. |
 | ------------------------------------------------------------------------------------------------------- |
