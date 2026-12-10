@@ -22,4 +22,4 @@ localStorage.debug = '@onecx/angular-auth*'
 location.reload()
 ```
 
-See also [Browser Logging](../../browser-logging.html) for more details on how to use debug-js namespaces for troubleshooting and debugging purposes.
+See also [Browser Logging](../../../docs-guides-ui/development/browser-logging.html) for more details on how to use debug-js namespaces for troubleshooting and debugging purposes.
