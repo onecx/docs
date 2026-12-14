@@ -153,15 +153,15 @@ Adust Form in `<resource>-search.component.html`
 
 ```html
     <form [formGroup]="bookSearchFormGroup">
-      <div class="grid mt-0 p-fluid">
-        <div class="col-12 md:col-3">
+      <div class="grid grid-cols-12 mt-0">
+        <div class="col-span-12 md:col-span-3">
           <p-floatlabel variant="on">
             <!-- ACTION S3: Change this search criteria -->
             <input
               pInputText
               id="bookstore_book_search_criteria_change_me"
               type="text"
-              class="w-18rem"
+              class="w-[18rem]"
               formControlName="changeMe"
               [pTooltip]="'BOOK_SEARCH.CRITERIA.CHANGE_ME.TOOLTIP' | translate"
               tooltipPosition="top"
@@ -169,7 +169,7 @@ Adust Form in `<resource>-search.component.html`
               role="main"
               [attr.aria-label]="'BOOK_SEARCH.CRITERIA.CHANGE_ME.ARIA_LABEL' | translate"
             />
-            <label for="bookstore_book_search_criteria_change_me" class="white-space-nowrap">
+            <label for="bookstore_book_search_criteria_change_me" class="whitespace-nowrap">
               {{ 'BOOK_SEARCH.CRITERIA.CHANGE_ME.LABEL' | translate }}
             </label>
           </p-floatlabel>
@@ -193,15 +193,15 @@ Example: Form in `book-search.component.html`
 
 ```html
     <form [formGroup]="bookSearchFormGroup">
-      <div class="grid mt-0 p-fluid">
-        <div class="col-12 md:col-3">
+      <div class="grid grid-cols-12 mt-0">
+        <div class="col-span-12 md:col-span-3">
           <p-floatlabel variant="on">
             <!-- ACTION S3: Change this search criteria -->
             <input
               pInputText
               id="bookstore_book_search_criteria_book_title"
               type="text"
-              class="w-18rem"
+              class="w-[18rem]"
               formControlName="bookTitle"
               [pTooltip]="'BOOK_SEARCH.CRITERIA.BOOK_TITLE.TOOLTIP' | translate"
               tooltipPosition="top"
@@ -209,7 +209,7 @@ Example: Form in `book-search.component.html`
               role="main"
               [attr.aria-label]="'BOOK_SEARCH.CRITERIA.BOOK_TITLE.ARIA_LABEL' | translate"
             />
-            <label for="bookstore_book_search_criteria_book_title" class="white-space-nowrap">
+            <label for="bookstore_book_search_criteria_book_title" class="whitespace-nowrap">
               {{ 'BOOK_SEARCH.CRITERIA.BOOK_TITLE.LABEL' | translate }}
             </label>
           </p-floatlabel>

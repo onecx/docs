@@ -109,7 +109,7 @@ Original `book-details.component.html`
                 pInputText
                 type="text"
                 id="book_detail_id"
-                class="w-full pt-3 pb-2 text-responsive"
+                class="w-full pt-3 pb-2 text-base"
                 formControlName="id"
                 required
                 aria-required="true"
@@ -134,7 +134,7 @@ Book details in `book-details.component.html`
                 pInputText
                 type="text"
                 id="book_detail_book_title"
-                class="w-full pt-3 pb-2 text-responsive"
+                class="w-full pt-3 pb-2 text-base"
                 formControlName="bookTitle"
                 required
                 aria-required="true"
@@ -148,7 +148,7 @@ Book details in `book-details.component.html`
                 pInputText
                 type="text"
                 id="book_detail_book_type"
-                class="w-full pt-3 pb-2 text-responsive"
+                class="w-full pt-3 pb-2 text-base"
                 formControlName="bookType"
                 required
                 aria-required="true"
