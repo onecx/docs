@@ -99,3 +99,11 @@ __Table 4\. ObjectDetailItem interface__
 A `TranslationKey` is either a plain string key or a `{ key, parameters }` object for parameterised translations (see `TranslationKey`).
 
 When a detail item is icon-only (it has an `icon` but no `value`), the translation for `valueTooltipKey` is also rendered as a screen-reader-only text alternative for the value, so the icon stays accessible without visible text.
+
+## [](#page-header-a11y-overflow-menu)Overflow menu trigger semantics
+
+The overflow actions button (`button[name=ocx-page-header-overflow-action-button]`) toggles a `p-menu` popup. The button is a native `<button pButton>`, so it carries the trigger semantics directly (no `p-button` host is involved):
+
+* `aria-haspopup="menu"`
+* `aria-expanded` — reflects the menu’s `visible` state
+* `aria-controls` — the menu’s id while open, absent while closed

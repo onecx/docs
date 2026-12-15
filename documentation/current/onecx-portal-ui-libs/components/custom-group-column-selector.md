@@ -28,3 +28,14 @@ __Table 2\. CustomGroupColumnSelector outputs__
 | columnSelectionChanged    | EventEmitter<ColumnSelectionChangedEvent>             | Emits the resulting active columns when the column selection is saved. |
 | actionColumnConfigChanged | EventEmitter<ActionColumnChangedEvent>                | Emits the frozen/position action-column settings when they are saved.  |
 | componentStateChanged     | EventEmitter<CustomGroupColumnSelectorComponentState> | Emits the combined component state after save or initialization.       |
+
+## [](#custom-group-column-selector-a11y-popup-trigger)Popup trigger semantics
+
+The open button (`<p-button id="customGroupColumnSelectorButton">`) opens the column selection dialog (`<p-dialog id="customGroupColumnSelectorDialog">`). The inner native `<button>` — not the `p-button` host, which has no ARIA role — carries the trigger semantics, passed through via the `pt` input:
+
+* `aria-haspopup="dialog"`
+* `aria-expanded` — reflects the dialog’s `visible` state
+* `aria-controls` — the dialog’s id while open, absent while closed
+
+| |  Tests or page objects that queried aria-\*/tabindex on the p-button host element must select the inner button instead; the host never carries these attributes. |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

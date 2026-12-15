@@ -64,3 +64,11 @@ __Table 2\. DataTableGroupCellContext__
 ## [](#a11y)Accessibility
 
 Each group header is a single table cell with `scope="rowgroup"` and a`colspan` matching the data-row width, so assistive technology reads it as the label for the rows that follow.
+
+## [](#data-table-a11y-overflow-menu)Row overflow menu trigger semantics
+
+Each row’s "more actions" button (`button[name=data-table-overflow-action-button]`) toggles a `p-menu` popup scoped to that row. The button is a native `<button pButton>`, so it carries the trigger semantics directly (no `p-button` host is involved):
+
+* `aria-haspopup="menu"`
+* `aria-expanded` — reflects the row menu’s `visible` state
+* `aria-controls` — the menu’s id while open, absent while closed
