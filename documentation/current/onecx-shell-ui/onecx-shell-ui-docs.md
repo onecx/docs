@@ -393,3 +393,20 @@ These are the only hooks currently implemented by the plugin.
 * **A package is not aligned:** confirm its package name or group is listed in `MF_PLUGIN_ALLOWED_PACKAGE_GROUPS`, its `requiredVersion` starts with `^`, and a complete candidate version is loading or loaded.
 * **No packages are processed:** check the value injected into `assets/env.json` and confirm the package/group matching the shared package name.
 * **A package uses a version different from the alignment choice:** check whether it is configured as a singleton; the plugin does not override singleton selection with `resolveShare`.
+
+### [](#focus-ring-baseline)Focus ring baseline
+
+The shell ships a global focus-ring baseline (`focus-ring.scss`, part of `global-styles`) for keyboard focus (`:focus-visible`) on links, buttons, form controls and elements with a `tabindex`. It is defined with `:where()` and therefore has lowest specificity (one pseudo-class): any focus style of a remote application or component overrides it. A remote rule written at the same specificity, such as a single class like `.p-button:focus-visible`, ties with the baseline and wins by stylesheet order: the shell’s global styles load once at startup, so a stylesheet a remote adds afterwards overrides the ring.
+
+The halo is part of the ring: it fills the offset gap and replaces any resting `box-shadow` of the focused element for as long as it keeps focus. Give an element its own `:focus-visible` style to keep a resting shadow while it is focused.
+
+Remote authors can adjust the ring with CSS custom properties on `:root` or any ancestor:
+
+| Token                               | Default                                                  | Purpose                                                              |
+| ----------------------------------- | -------------------------------------------------------- | -------------------------------------------------------------------- |
+| \--p-focus-ring-width               | 2px                                                      | Outline width                                                        |
+| \--p-focus-ring-offset              | 2px                                                      | Gap between element and outline                                      |
+| \--p-onecx-focus-ring-color         | var(--primary-color, var(--primary-color-default))       | Ring colour (at least 3:1 against the surrounding surface)           |
+| \--p-onecx-focus-ring-inverse-color | var(--content-bg-color, var(--content-bg-color-default)) | Halo filling the offset gap, keeps the ring visible on dark surfaces |
+
+In forced-colors mode the ring uses the system `Highlight` colour and the halo is removed. The tokens are expected to be provided by the shared theme preset of the OneCX libs; until then the workspace theme colours apply, and a theme that sets neither of them falls through to the `-default` palette of the libs theme preset, so a keyboard focus indicator is always present.
