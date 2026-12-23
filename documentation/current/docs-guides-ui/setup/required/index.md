@@ -16,5 +16,6 @@ This tier applies to both paths of building a OneCX UI:
 * [Expose a Remote Module](expose-remote-module.html) — how to expose an application’s module or component via Module Federation so the shell can load it.  
    * [Module Approach](expose-remote-module/module-approach.html)  
    * [Component Approach](expose-remote-module/component-approach.html)
-* [Configure Remote Package Sharing](configure-remote-package-sharing.html) — how to assign the app and its shared dependencies to the correct Module Federation share scope.
+* [Configure Remote Package Sharing](configure-remote-package-sharing.html) — how to assign the app and its shared dependencies to the correct Module Federation share scope.  
+   * [Share Packages with @onecx/build-utils](configure-remote-package-sharing/build-utils.html)
 * [Configure Authentication](configure-authentication.html) — how to ensure requests carry the shell’s authentication header.
