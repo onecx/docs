@@ -1760,13 +1760,153 @@ for web and mobile applications.</p>
 </div>
 </div>
 <div class="sect3">
-<h4 id="slot-groups"><a class="anchor" href="#slot-groups"></a>Slot Groups</h4>
+<h4 id="dependency-install-script-policy"><a class="anchor" href="#dependency-install-script-policy"></a>Dependency Install-Script Policy</h4>
+<div class="paragraph">
+<p>Running <code>npm ci</code> or <code>npm install</code> in the repository root also installs all pre-loaders:
+the root <code>postinstall</code> script runs <code>npm install --prefix pre_loaders/&lt;pre-loader&gt;</code> for each of them.
+npm distinguishes two kinds of scripts in this flow:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>The root <code>postinstall</code> script is project code. It is reviewed like any other change
+and is not part of the dependency policy.</p>
+</li>
+<li>
+<p>Install scripts (<code>preinstall</code>, <code>install</code>, <code>postinstall</code>, and <code>prepare</code> for git or file dependencies)
+of dependency packages only run if the package is approved in the <code>allowScripts</code> field of the installing project&#8217;s <code>package.json</code>.
+npm approves packages, not single scripts or commands.</p>
+</li>
+</ul>
+</div>
+<div class="sect4">
+<h5 id="independent-policies"><a class="anchor" href="#independent-policies"></a>Independent Policies</h5>
+<div class="paragraph">
+<p>The root project and every pre-loader in <code>pre_loaders/</code> (currently Angular 18 to 22 and React 19)
+are independent npm projects. Each one has its own policy, which applies whether the project
+is installed from the root or directly in its folder:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><code>.npmrc</code> sets <code>strict-allow-scripts=true</code>.</p>
+</li>
+<li>
+<p><code>package.json</code> contains the <code>allowScripts</code> field with the reviewed decisions:</p>
+<div class="ulist">
+<ul>
+<li>
+<p><code>"&lt;package&gt;": false</code> denies the install scripts of a package (name-only).</p>
+</li>
+<li>
+<p><code>"&lt;package&gt;@&lt;version&gt;": true</code> approves the install scripts of exactly one version.</p>
+</li>
+</ul>
+</div>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>In strict mode, an install fails with the error code <code>ESTRICTALLOWSCRIPTS</code> if a dependency
+has an install script that is neither approved nor denied. The error lists the packages and their scripts.
+Denied packages are installed without running their scripts.</p>
+</div>
+</div>
+<div class="sect4">
+<h5 id="reviewing-install-scripts"><a class="anchor" href="#reviewing-install-scripts"></a>Reviewing Install Scripts</h5>
+<div class="paragraph">
+<p>When an install fails with <code>ESTRICTALLOWSCRIPTS</code>, review each listed package in the project that failed.
+Change the policy of every project that reports the package.
+The <code>npm install-scripts</code> commands only work on installed packages, so install the project without scripts first:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-bash hljs" data-lang="bash">cd pre_loaders/angular-20                 # the project that reported the package
+npm ci --ignore-scripts                   # install without running any script
+npm install-scripts ls                    # list packages with unreviewed install scripts
+npm install-scripts deny &lt;package&gt;        # default: the script is not needed</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Then run <code>npm ci</code> in the repository root and build all pre-loaders with <code>npm run prebuild</code>.
+If the installation or builds fail without the script, remove the package&#8217;s <code>false</code> entry from the
+project&#8217;s <code>allowScripts</code> field.
+Run <code>npm ci --ignore-scripts</code> again in that project to restore its installed packages.
+Then run <code>npm install-scripts approve &lt;package&gt;</code> in that project.
+Repeat the root installation and pre-loader builds to verify the approval.</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>Deny a package unless a clean installation and the pre-loader builds fail without its script.</p>
+</li>
+<li>
+<p><code>npm install-scripts approve</code> pins the approval to the installed version.
+After a version update, the install fails again until the new version is reviewed.</p>
+</li>
+<li>
+<p>Never use <code>npm install-scripts approve --all</code>, <code>--no-allow-scripts-pin</code>, wildcard or name-only approvals,
+an <code>allow-scripts</code> setting in a user or global npm configuration, or <code>--dangerously-allow-all-scripts</code>.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>Record the reasons in the pull request, not in the documentation. For each changed entry,
+the pull request description lists the package version and its script, the decision and its reason,
+the npm versions used, and the evidence: a clean <code>npm ci</code> in the root and successful pre-loader builds,
+and for an approval, the failing installation or build without it.</p>
+</div>
+</div>
+<div class="sect4">
+<h5 id="pull-request-check"><a class="anchor" href="#pull-request-check"></a>Pull Request Check</h5>
+<div class="paragraph">
+<p>The workflow <code>Install Script Policy</code> (<code>.github/workflows/install-script-policy.yml</code>) runs for pull requests
+that change a <code>package.json</code>, <code>package-lock.json</code> or <code>.npmrc</code> of the root project or a pre-loader,
+another pre-loader configuration file, the pre-loader build scripts, or the check itself.
+On Linux with the latest npm 12 patch release, it:</p>
+</div>
+<div class="olist arabic">
+<ol class="arabic">
+<li>
+<p>rejects missing strict mode and blanket, wildcard, name-only or global approvals,</p>
+</li>
+<li>
+<p>runs <code>npm ci</code> in the root, which installs all pre-loaders through the root <code>postinstall</code> script,</p>
+</li>
+<li>
+<p>builds all pre-loaders (<code>npm run prebuild</code>),</p>
+</li>
+<li>
+<p>verifies that every project rejects a dependency with an unreviewed install script.</p>
+</li>
+</ol>
+</div>
+<div class="paragraph">
+<p>The reusable <code>Build Pull Request</code> workflow still builds and tests the application.</p>
+</div>
+</div>
+<div class="sect4">
+<h5 id="compatibility-and-validation-scope"><a class="anchor" href="#compatibility-and-validation-scope"></a>Compatibility and Validation Scope</h5>
+<div class="paragraph">
+<p>The project does not require a specific npm version. npm versions that do not support the policy
+ignore it and run dependency install scripts as before.
+Some of them may print <code>npm warn Unknown project config "strict-allow-scripts"</code>; this warning does not mean that the installation failed.
+Verify policy changes with npm 12.</p>
+</div>
+<div class="paragraph">
+<p>The check runs on Linux only. Platform-specific optional dependencies for other operating systems,
+for example macOS, are not installed there, so their install scripts are not reviewed.
+If an installation on another operating system fails with <code>ESTRICTALLOWSCRIPTS</code>,
+review the package in a pull request in the same way.
+==== Slot Groups</p>
+</div>
 <div class="paragraph">
 <p>Slot Groups are a layout mechanism in OneCX Shell UI that organize multiple slots into structured regions. They enable flexible positioning and dynamic loading of remote components within defined areas of the shell interface&#8217;s portal viewport.</p>
 </div>
 <div class="imageblock">
 <div class="content">
 <img src="_images/slot_groups_portal_viewport.png" alt="slot groups portal viewport">
+</div>
 </div>
 </div>
 <div class="sect4">
