@@ -20,7 +20,7 @@ The creation of a new workspace takes a while, as the generator sets up a comple
 Generate the UI App with following commands
 
 ```bash
-npx <namespace>/create-workspace <flavor> <product> [--appPrefix=<prefix>]
+npx <namespace>/create-workspace <flavor> <product> [--appPrefix=<prefix>] [--ci=<none|github|gitlab>]
 cd <product>
 npm install
 ```
@@ -32,6 +32,7 @@ with:
 | _<flavor>_     | angular, ngrx, standalone-ngrx or react.                                                                                                                                                                              |
 | _<product>_    | The technical base name of the application (product) for a certain business case.E.g. bookstore for an application named "Book Store".                                                                                |
 | _\--appPrefix_ | Optional application prefix, default empty. Use \--appPrefix=onecx for legacy application naming, \--appPrefix=acme for a custom prefix, or\--appPrefix="" for explicitly empty. Do not include a trailing separator. |
+| _\--ci_        | Optional pipeline for the new repository: none (default), github or gitlab. See [Continuous Integration](../continuous-integration.html).                                                                             |
 
 The generator creates a new directory with the specified product name and sets up the OneCX UI App according to the chosen flavor.  
 Use a new directory to validate scaffolding. Installing or copying an updated generator does not migrate an existing application’s build configuration.  
@@ -66,6 +67,8 @@ The same option works directly on the generators, for example:
 ```bash
 nx g @onecx/angular-generator:ngrx orders --appPrefix=acme --non-interactive
 ```
+
+The `--ci` option adds a [CI pipeline](../continuous-integration.html) to the new repository.
 
 Next step may [create a feature module](create-feature.html).
 

@@ -15,7 +15,7 @@ The React generator supports different templates and configurations. The creatio
 Generate the React UI App with following commands
 
 ```bash
-npx <namespace>/create-workspace react <product> [--appPrefix=<prefix>]
+npx <namespace>/create-workspace react <product> [--appPrefix=<prefix>] [--ci=<none|github|gitlab>]
 cd <product>
 npm install
 ```
@@ -27,6 +27,7 @@ with:
 | _<flavor>_     | angular, ngrx, standalone-ngrx or react.                                                                                                                                                                              |
 | _<product>_    | The technical base name of the application (product) for a certain business case.E.g. bookstore for an application named "Book Store".                                                                                |
 | _\--appPrefix_ | Optional application prefix, default empty. Use \--appPrefix=onecx for legacy application naming, \--appPrefix=acme for a custom prefix, or\--appPrefix="" for explicitly empty. Do not include a trailing separator. |
+| _\--ci_        | Optional pipeline for the new repository: none (default), github or gitlab. See [Continuous Integration](../continuous-integration.html).                                                                             |
 
 The generator creates a new directory with the specified product name and sets up the OneCX React UI App according to the chosen template. Please note that the product name from your command is used as base of some essential application parts as following:
 
@@ -61,6 +62,8 @@ Direct generator usage also supports the option:
 ```bash
 nx g @onecx/react-generator:react orders --appPrefix=acme --non-interactive
 ```
+
+The `--ci` option adds a [CI pipeline](../continuous-integration.html) to the new repository.
 
 Next step may [create a feature module](create-feature.html).
 
