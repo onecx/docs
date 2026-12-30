@@ -1,4 +1,7 @@
-# Migrate vanilla Angular apps to OneCX
+# Migrate vanilla Angular apps to OneCX (legacy)
+
+| |  This is the legacy migration guide, written for Angular 18 and the OneCX UI libraries v5\. Once the app is a OneCX app, move it to the current version by following the version-specific upgrade guides listed in [Upgrade an existing OneCX app](index.html#upgrade-an-existing-onecx-app). [Migrate a vanilla Angular app to OneCX](vanilla-to-onecx-angular.html) applies to apps that are not yet OneCX apps and starts from a fresh Angular project. |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 
 The goal of this guide is to provide step by step instructions on how to migrate a vanilla Angular app to a OneCX compatible microfrontend application.
 
@@ -372,7 +375,7 @@ After completing all steps listed above, the application should be ready to be u
 
 ## [](#standalone-mode)Standalone Mode
 
-After completing all steps mentioned in this document, a previously existing "vanilla" Angular application should be runnable as a microfrontend in OneCX. If the app additionally has to support running in standalone (e.g. in local development), a few additional steps are necessary. All steps required for running an app in standalone are covered in the separate [Enable OneCX app to run in standalone](standalone.html) cookbook.
+After completing all steps mentioned in this document, a previously existing "vanilla" Angular application should be runnable as a microfrontend in OneCX. If the app additionally has to support running in standalone (e.g. in local development), a few additional steps are necessary. All steps required for running an app in standalone are covered in the separate [Enable OneCX app to run in standalone](../angular/standalone.html) cookbook.
 
 ## [](#further-reading)Further Reading
 
@@ -380,6 +383,4 @@ For more information on how OneCX loads microfrontends and utilizes web componen
 
 ## [](#troubleshooting)Troubleshooting
 
-### [](#troubleshooting-compilation-error)Compilation error `TypeError: The 'compilation' argument must be an instance of Compilation`
-
-If you encounter the above mentioned error you might be using multiple conflicting `webpack` versions in your project. To verify that this is the case, first run `npm ls webpack`. If this command returns a list of multiple **different** versions of `webpack`, please modify your `package.json` file to resolve the version mismatches (change version or install webpack dependency if it doesn’t exist yet). In our case it helped to set the version to a fixed version (5.94.0), as this was the exact version that one other package tried to use as a peer dependency.
+For the error `TypeError: The 'compilation' argument must be an instance of Compilation` and other common problems, see [Specific Issues](../troubleshooting/specific-issues.html#webpack-compilation).

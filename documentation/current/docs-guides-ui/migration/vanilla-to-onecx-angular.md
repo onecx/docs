@@ -1,6 +1,6 @@
 # Migrate a vanilla Angular app to OneCX
 
-This page walks a fresh (non-OneCX) Angular app to the current OneCX end-state. It keeps the migration focused on the v8 baseline and links out to the setup pages instead of restating their steps. If the application has not yet been migrated to OneCX, first use the [legacy migration guide](../angular/app-to-onecx.html) to integrate it with the OneCX library version compatible with its current Angular version. Then follow the version-specific upgrade guides to reach the current OneCX version.
+This page walks a fresh (non-OneCX) Angular app to the current OneCX end-state. It keeps the migration focused on the v8 baseline and links out to the setup pages instead of restating their steps. If the application has not yet been migrated to OneCX, first use the [legacy migration guide](vanilla-to-onecx-angular-legacy.html) to integrate it with the OneCX library version compatible with its current Angular version. Then follow the version-specific upgrade guides to reach the current OneCX version.
 
 ## [](#general)General
 

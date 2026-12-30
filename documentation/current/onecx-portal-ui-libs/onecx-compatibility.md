@@ -15,7 +15,7 @@ Constructed using @onecx/angular-webcomponents
 
 Impact: Router out of sync, many potential issues
 
-* For step-by-step instructions on migrating a vanilla Angular App to a OneCX-compatible microfrontend using @onecx/angular-webcomponents among other packages, refer to the [Migration Steps in Vanilla to OneCX Migration Guide](../docs-guides-ui/angular/app-to-onecx.html#migration-steps).
+* For step-by-step instructions on migrating a vanilla Angular App to a OneCX-compatible microfrontend using @onecx/angular-webcomponents among other packages, refer to the [Migration Steps in Vanilla to OneCX Migration Guide](../docs-guides-ui/migration/vanilla-to-onecx-angular-legacy.html#migration-steps).
 
 Module-federation with remoteEntry.js (any technology)
 
