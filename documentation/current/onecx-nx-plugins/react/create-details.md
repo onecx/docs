@@ -40,7 +40,7 @@ Figure 1\. Example: Detail page for books - answering "Yes" to specify adjustmen
 * `src/pages/<feature>/<resource>-details`  
 Directory for the detail page and its hook/store files
 * `src/components/<feature>/<feature>-detail`  
-Directory for reusable UI components (header, form, dialogs, breadcrumbs) for the detail page
+Directory for reusable UI components (header, form, dialogs) for the detail page
 * `<Resource>DetailsPage`  
 Name for the detail page page
 * `/:id`  

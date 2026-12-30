@@ -45,3 +45,5 @@ Generates details page, hook/store, and related UI components for a resource.
 A data-driven search page with criteria, results table, header actions and API integration.
 * [Create a React Page](create-page.html)  
 A minimal, ready-to-use page with header and content area.
+
+The generated code is fully tested, see [Test Coverage](test-coverage.html).
