@@ -446,6 +446,24 @@ These are the only hooks currently implemented by the plugin.
 * **No packages are processed:** check the value injected into `assets/env.json` and confirm the package/group matching the shared package name.
 * **A package uses a version different from the alignment choice:** check whether it is configured as a singleton; the plugin does not override singleton selection with `resolveShare`.
 
+### [](#application-styles)Application Styles
+
+When a user opens an application, the Shell loads the `styles.css` of the application and shows the application once the styles are applied. An application without `styles.css`, or with a failed request for it, opens without these styles.
+
+#### [](#timeout)Timeout
+
+`STYLES_LOAD_TIMEOUT_MS` limits how long the Shell waits for the styles, in milliseconds. The default is `5000`.
+
+```yaml
+env:
+  - name: STYLES_LOAD_TIMEOUT_MS
+    value: "3000"
+```
+
+After this time the Shell logs the error `The styles of <appId> did not load within 3000 ms` in the browser console and opens the application without the styles. Styles that arrive later are still applied.
+
+The value has to be a number between 1 and 2147483647\. The Shell uses the default for any other value, so the timeout cannot be turned off with `0`.
+
 ### [](#focus-ring-baseline)Focus ring baseline
 
 The shell ships a global focus-ring baseline (`focus-ring.scss`, part of `global-styles`) for keyboard focus (`:focus-visible`) on links, buttons, form controls and elements with a `tabindex`. It is defined with `:where()` and therefore has lowest specificity (one pseudo-class): any focus style of a remote application or component overrides it. A remote rule written at the same specificity, such as a single class like `.p-button:focus-visible`, ties with the baseline and wins by stylesheet order: the shell’s global styles load once at startup, so a stylesheet a remote adds afterwards overrides the ring.
