@@ -20,34 +20,21 @@ In case you want to take part of the development of the generator or want to use
 Make sure your development environment is set up correctly before using the OneCX UI App Generators.  
 The following tools must be installed and versions verified:
 
-* **npm** version should be >= 10.2.4
-* **node** version should be 20.11.0
-* **nx** \- Local: v19.6.4
-* **nx** \- Global: v20.0.6
+* **node** version 24 (24.15.0 or newer)
+* **npm** version 11 or newer
+* **nx** needs no global installation: every generated app has its own Nx 24, which `npx nx` runs.
 
 Check versions
 
 ```bash
 node --version
 npm --version
-nx --version
 ```
 
-Install the Nx CLI globally
+Optional: install the Nx CLI globally
 
 ```bash
 npm install -g nx@latest
-```
-
-In case of issues during **Nx** installation, try the following steps:
-
-Nx CLI installation issue resolution
-
-```bash
-rm -rf node_modules
-npm cache verify
-npm install -g @nrwl/cli
-npm install
 ```
 
 ### [](#basic-knowledge-helps)Basic Knowledge helps
@@ -80,6 +67,10 @@ The generator offers a range of commands to gradually create various UI componen
 
 | |  Make the adjustments carefully and in accordance with the specifications and naming conventions of your project to ensure consistency and maintainability of the codebase. |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+
+### [](#generate-from-one-file)Generate from one file
+
+To generate several features and pages with one command, or a new app together with them, write them into one spec file, see [Generate from a spec file](from-spec.html).
 
 ### [](#start-generation)Start Generation
 
@@ -146,11 +137,11 @@ Figure 3\. Excerpt of the test output (exemplary for **bookstore** application)
 
 In addition to the Angular generators, the OneCX App Generator provides generators for **React** UI applications. They follow the same iterative approach: generate a part, then adapt the places marked with **ACTION**.
 
-* [Create a Feature Module (React)](angular/create-feature.html)  
+* [Create a Feature Module (React)](react/create-feature.html)  
 Generates a feature entry page and registers feature-level routing.
-* [Create a React Search Page](angular/create-search.html)  
+* [Create a React Search Page](react/create-search.html)  
 A data-driven search page with criteria, results table, header actions and API integration.
-* [Create a Detail Component (React)](angular/create-details.html)  
+* [Create a Detail Component (React)](react/create-details.html)  
 Generates details page, hook/store, and related UI components for a resource.
 * [Create a React Page](react/create-page.html)  
 A minimal, ready-to-use page with header and content area.
