@@ -32,14 +32,14 @@ ACTION D11 in `<resource>-details.component.spec.ts`
 import { BookType } from 'src/app/shared/generated'
 ...
   it('should dispatch saveButtonClicked action on edit button click', async () => {
-    jest.spyOn(store, 'dispatch')
+    vi.spyOn(store, 'dispatch')
     // ACTION D11: Adjust form field names and values according to your implementation
     const book =  { id: '123', bookTitle: 'test title', bookType: BookType.Drama }
     const bookForm = { bookTitle: 'new title', bookType: BookType.Science }
 ...
   it('should mark as pristine and disable form when editMode is false', async () => {
-    const markAsPristineSpy = jest.spyOn(component.formGroup, 'markAsPristine')
-    const disableSpy = jest.spyOn(component.formGroup, 'disable')
+    const markAsPristineSpy = vi.spyOn(component.formGroup, 'markAsPristine')
+    const disableSpy = vi.spyOn(component.formGroup, 'disable')
 
     // ACTION D11: Adjust form field names and values according to your implementation
     const bookForm = { bookTitle: 'test title', bookType: BookType.Drama }

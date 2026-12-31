@@ -2,10 +2,16 @@
 
 A generated Angular app is delivered with 100 % test coverage of statements, branches, functions and lines, and it stays that way: `npm run test:ci` fails as soon as one of the four values drops below 100 %.
 
+## [](#%5Ftest%5Frunner)Test runner
+
+New Angular apps run their tests with [Vitest](https://vitest.dev) and [AnalogJS](https://analogjs.org), configured in `vitest.config.mts`. Apps generated before keep Jest. Vitest does not type-check the specs, so `npm run test:ci` of a new app first runs `tsc -p tsconfig.spec.json --noEmit`. The `search`, `details`, `create-update`, `delete` and `ngrx-page` generators look for a `jest.config.*` file in the app: with one they write Jest specs, without one Vitest specs.
+
+The `package.json` of a new app overrides `vitest` with the range of the direct dependency. Without it, npm 10 stops the installation with `Cannot read properties of null (reading 'edgesOut')`. To move to another Vitest version, change the dependency and the override together.
+
 ## [](#%5Fpolicy)Policy
 
-* The thresholds are set in `coverageThreshold` of `jest.config.ts`.
-* `collectCoverageFrom` counts every TypeScript file below `src`, including files that no test imports.
+* The thresholds are set in `coverage.thresholds` of `vitest.config.mts`.
+* `coverage.include` counts every TypeScript file below `src`, including files that no test imports.
 * New code comes with tests of its behaviour through the public interface. Code that cannot be reached is removed.
 * Do not lower the thresholds and do not add an exclusion to make a run pass.
 
@@ -13,7 +19,7 @@ The reports are written to `reports/coverage/`. SonarQube reads `reports/coverag
 
 ## [](#%5Fexclusions)Exclusions
 
-Each exclusion is listed in `jest.config.ts` together with its reason.
+Each exclusion is listed in `vitest.config.mts` together with its reason.
 
 Excluded files
 
