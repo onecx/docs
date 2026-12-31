@@ -46,4 +46,4 @@ A data-driven search page with criteria, results table, header actions and API i
 * [Create a React Page](create-page.html)  
 A minimal, ready-to-use page with header and content area.
 
-The generated code is fully tested, see [Test Coverage](test-coverage.html).
+The generated code is fully tested, see [Test Coverage](test-coverage.html). New applications can also check how much their tests notice, see [Mutation Testing](../mutation-testing.html).

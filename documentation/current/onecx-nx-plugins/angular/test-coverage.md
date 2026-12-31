@@ -48,3 +48,5 @@ Constants that the production build swaps in for `environment.ts`.
 `src/test-setup.ts`, src/app/testing/\*, `.harness.ts`, `**component-test-**.ts`, `**effects-test-**.ts`, `*.test-setup.ts` 
 
 Test support code that only the specs run.
+
+Coverage does not show whether the tests assert what the code does, see [Mutation Testing](../mutation-testing.html).
