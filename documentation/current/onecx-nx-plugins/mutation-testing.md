@@ -26,14 +26,11 @@ Mutants on other lines are listed and do not fail it, so existing gaps do not bl
 
 ## [](#survivors-in-generated-code)Survivors in generated code
 
-The code that the generators write has such gaps: mutants that no test notices, although its coverage is 100%.
+When you add a feature or page with a generator, all its lines are new, so the gate judges all of them.
 
-| Measured on                                     | Surviving mutants                                         |
-| ----------------------------------------------- | --------------------------------------------------------- |
-| Fresh Angular application with generated pages  | about 25% (74 of the first 293; the run was not finished) |
-| Generated React feature with search and details | 56 of the first 109 (the run was not finished)            |
+In a React application, the generated code and its tests pass the gate: no mutant of the generated sources survives, and none is accepted in `tools/mutation-accepted.json`. The workflow `mutation-apps.yml` of this repository generates applications with all variants of the generators and runs the gate on them.
 
-When you add a feature or page with a generator, all its lines are new, so the gate judges all of them. The first pull request with a generated feature therefore fails the gate until you add the missing assertions.
+In an Angular application, the code that the generators write still has gaps: mutants that no test notices, although its coverage is 100%. On a fresh Angular application with generated pages, about 25% of the mutants survived (74 of the first 293; the run was not finished). There, the first pull request with a generated feature fails the gate until you add the missing assertions.
 
 ## [](#in-ci)In CI
 
