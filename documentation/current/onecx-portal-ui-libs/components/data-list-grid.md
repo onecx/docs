@@ -62,7 +62,7 @@ An explicitly set `rowLabelField` is validated like every other candidate, so a 
 
 ### [](#a11y-row-action-without-label-key)Actions without a `labelKey`
 
-An additional action without a `labelKey` gets the generic translated fallback "Action" ("Aktion") from `OCX_DATA_TABLE.ACTIONS.DEFAULT` / `OCX_DATA_LIST_GRID.MENU.DEFAULT` for its accessible name, tooltip and overflow menu item. In dev mode a `console.warn` is additionally logged once per action per page session, naming its `id`, when the `additionalActions` input is set on `ocx-data-table` or `ocx-data-list-grid`, so the missing `labelKey` is noticed without a screen reader. Re-creating a view (e.g. on a layout switch) does not repeat the warning.
+An additional action without a `labelKey` gets the generic translated fallback "Action" ("Aktion") from `OCX_DATA_TABLE.ACTIONS.DEFAULT` / `OCX_DATA_LIST_GRID.MENU.DEFAULT` for its accessible name, tooltip and overflow menu item. In dev mode a logger warning (enable it through `localStorage.debug`) is additionally logged once per action per page session, naming its `id`, when the `additionalActions` input is set on `ocx-data-table` or `ocx-data-list-grid`, so the missing `labelKey` is noticed without a screen reader. Re-creating a view (e.g. on a layout switch) does not repeat the warning.
 
 ### [](#a11y-row-action-filter-view)Filter view remove button
 
